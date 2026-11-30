@@ -39,6 +39,8 @@ import {
 } from "../utils/pieceMotion";
 import { canMovePiece } from "../utils/movement";
 import { prefersReducedMotion } from "../utils/motion";
+import { BOARD_BACKGROUND, assetUrl } from "../assets";
+import { PieceToken } from "./PieceToken";
 import type { ChatMessage } from "../hooks/useMenschSocket";
 
 interface GameBoardProps {
@@ -176,23 +178,22 @@ function goalTriangleStyle(side: Side, color: string): React.CSSProperties {
   }
 }
 
-/** The glass disc every piece is drawn with (board, base and in-flight). */
-const PieceDisc: React.FC<{ color: string; className?: string }> = ({
-  color,
-  className = "",
-}) => (
-  <div
-    className={`rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] flex items-center justify-center relative ${className}`}
-  >
-    <div
-      className="w-[70%] h-[70%] rounded-full relative overflow-hidden"
-      style={{ backgroundColor: color }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-full" />
-    </div>
-    <div className="absolute top-[8%] left-[15%] w-[30%] h-[20%] rounded-full bg-white/60 blur-[1px] rotate-[-20deg]" />
-  </div>
-);
+/**
+ * The game screen's backdrop.
+ *
+ * The image is optional and lives at `public/media/background.webp` (see
+ * `src/assets`): the board simply asks for it. While the file is missing the
+ * scrim paints the flat page colour and the screen looks exactly as it did
+ * before, so art can be dropped in later without touching this component.
+ */
+function pageBackgroundStyle(): React.CSSProperties {
+  const scrim = "rgba(249,246,240,0.82)";
+  return {
+    backgroundImage: `linear-gradient(${scrim}, ${scrim}), url("${assetUrl(BOARD_BACKGROUND)}")`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
+}
 
 const PlayerAvatar: React.FC<{ name: string; avatar?: string }> = ({
   name,
@@ -886,7 +887,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                         : ""
                     }`}
                   >
-                    <PieceDisc
+                    <PieceToken
+                      colorSeat={colorSeat}
                       color={color}
                       className={`w-full h-full ${
                         isMovablePiece
@@ -971,7 +973,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const brPlayer = playerAtCorner("br");
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#F9F6F0] font-sans">
+    <div
+      className="min-h-screen w-full flex flex-col bg-[#F9F6F0] font-sans"
+      // The backdrop is chained under the page colour's scrim, so a missing
+      // image leaves the screen exactly as it was.
+      style={pageBackgroundStyle()}
+    >
       {/* ═══ TOP HEADER ═══ */}
       <header className="flex items-center justify-between px-4 pt-3 pb-1">
         <button
@@ -1131,7 +1138,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                             onClick={() => isMovable && onMovePiece(pieceIdx)}
                             className="rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
                           >
-                            <PieceDisc
+                            <PieceToken
+                              colorSeat={colorSeatOf(vIdx)}
                               color={color}
                               className={`w-full h-full ${
                                 isMovable
