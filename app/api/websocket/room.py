@@ -10,7 +10,7 @@ from app.redis_client import redis_client
 from app.services.prize_service import report_winner, update_room_status
 from app.api.security import reject_websocket, resolve_websocket_player
 from app.services.auth import AuthError, verify_player_token
-from app.utils.identifiers import is_valid_player_id, is_valid_room_id
+from app.utils.identifiers import is_valid_player_id, is_valid_room_id, normalize_skin_id
 from app.utils.limits import (
     MAX_CHAT_CHARS,
     MAX_FRAME_BYTES,
@@ -218,6 +218,18 @@ async def handle_gameplay_loop(
 
             elif action == "pass_turn":
                 state = await GameService.pass_turn(room_id, player_id)
+                await broadcast_room(room_id, {"type": "sync_state", "game": state})
+
+            elif action == "set_skin":
+                # Cosmetic only: the caller can change its own look at any time,
+                # and the broadcast is what makes the opponent see it.
+                skin_id = normalize_skin_id(message.get("skin"))
+                if not skin_id:
+                    await websocket.send_json(
+                        {"type": "error", "message": "Invalid skin id"}
+                    )
+                    continue
+                state = await GameService.set_player_skin(room_id, player_id, skin_id)
                 await broadcast_room(room_id, {"type": "sync_state", "game": state})
 
         except json.JSONDecodeError:

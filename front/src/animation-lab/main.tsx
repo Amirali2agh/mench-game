@@ -92,6 +92,21 @@ function stateFromLocation(): GameState {
     const parsed = Number.parseInt(turn, 10);
     state.current_turn = Number.isFinite(parsed) ? parsed : 0;
   }
+
+  // Piece looks, same hook style: `?skin=crown` dresses every seat, and
+  // `?skins=crown,,chess,` sets them per seat (an empty slot keeps the default).
+  // Empty fields are meaningful, so they are not filtered out.
+  const everySeat = params.get("skin");
+  if (everySeat !== null) {
+    state.players = state.players.map((player) => ({ ...player, skin: everySeat }));
+  }
+  const perSeat = params.get("skins");
+  if (perSeat !== null) {
+    state.players = state.players.map((player, seat) => {
+      const skin = perSeat.split(",")[seat] ?? "";
+      return skin ? { ...player, skin } : { ...player, skin: undefined };
+    });
+  }
   return state;
 }
 
@@ -144,6 +159,15 @@ function Lab() {
     };
   }, []);
 
+  /** Stands in for the server echo a real `set_skin` produces. */
+  const handleSelectSkin = (skinId: string) => {
+    setState((previous) => {
+      const draft = clone(previous);
+      draft.players[LOCAL_SEAT] = { ...draft.players[LOCAL_SEAT], skin: skinId };
+      return draft;
+    });
+  };
+
   const handleMovePiece = (pieceIndex: number) => {
     setState((previous) => {
       const draft = clone(previous);
@@ -165,6 +189,7 @@ function Lab() {
       chatMessages={[]}
       onSendChat={() => undefined}
       onPassTurn={() => undefined}
+      onSelectSkin={handleSelectSkin}
     />
   );
 }

@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.auth import AuthError, issue_player_token
-from app.utils.identifiers import is_valid_player_id, is_valid_room_id
+from app.utils.identifiers import (
+    is_valid_player_id,
+    is_valid_room_id,
+    is_valid_skin_id,
+    normalize_skin_id,
+)
 from app.utils.limits import MAX_CHAT_CHARS
 
 client = TestClient(app)
@@ -53,6 +58,40 @@ def test_valid_room_ids(value):
 @pytest.mark.parametrize("value", ["bad:id", "room:meta", "../x", "with space", ""])
 def test_invalid_room_ids(value):
     assert not is_valid_room_id(value)
+
+
+@pytest.mark.parametrize("value", ["classic", "crown", "santa-2026", "x" * 32])
+def test_valid_skin_ids(value):
+    assert is_valid_skin_id(value)
+    assert normalize_skin_id(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "with space",
+        "evil:key",
+        "sub/path",
+        "http://evil.example/x.svg",
+        "x" * 33,
+        "..",
+        42,
+        None,
+    ],
+)
+def test_invalid_skin_ids_are_dropped(value):
+    assert not is_valid_skin_id(value)
+    assert normalize_skin_id(value) == ""
+
+
+def test_skin_ids_are_normalised_not_guessed():
+    # A hostile or stale cosmetic value must never reach a Redis key, and the
+    # client must never receive something it would turn into a URL: it becomes
+    # "no preference" instead of raising.
+    assert normalize_skin_id("  CROWN ") == "crown"
+    assert normalize_skin_id("javascript:alert(1)") == ""
+    assert normalize_skin_id("//evil.example/x") == ""
 
 
 def test_tokens_are_not_minted_for_unsafe_player_ids():

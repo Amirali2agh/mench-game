@@ -46,6 +46,9 @@ client only renders and sends actions.
 * `app/services/queue_service.py` — Redis-backed matchmaking.
 * `front/src/hooks/useMenschSocket.ts` — the client socket state machine.
 * `front/src/utils/boardCoordinates.ts` — the client board geometry.
+* `front/src/skins/index.ts` — the piece-look registry (art lives in
+  `front/public/skins/`); a player picks a look and the id travels in the
+  profile, so both clients draw it.
 
 `ARCHITECTURE.md` is the detailed protocol reference: every WebSocket message,
 the board mapping, Redis keys and TTLs.

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+  <!-- An ivory-and-gold pawn. This is a `tint: "original"` skin: it keeps its
+       own colours instead of being painted with the seat colour, so the art is
+       deliberately colour-neutral and the seat identity comes from the yard,
+       the start cell and the home column around it. -->
+  <defs>
+    <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFCF3" />
+      <stop offset="0.55" stop-color="#F3E8D2" />
+      <stop offset="1" stop-color="#DFCDAA" />
+    </linearGradient>
+  </defs>
+  <g fill="url(#ivory)" stroke="#7A5B33" stroke-width="3.5" stroke-linejoin="round">
+    <circle cx="50" cy="27" r="15" />
+    <ellipse cx="50" cy="42" rx="14" ry="4.5" />
+    <path
+      d="M42 44h16c-1.5 4-3 6.8-4.5 9 7 6.8 12.5 15.6 14 26H32.5c1.5-10.4 7-19.2 14-26-1.5-2.2-3-5-4.5-9z"
+    />
+    <rect x="21" y="78" width="58" height="15" rx="7" />
+  </g>
+  <circle cx="50" cy="27" r="5.5" fill="#C9A227" stroke="#8A6A1F" stroke-width="2" />
+</svg>

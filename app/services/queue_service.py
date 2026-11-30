@@ -3,6 +3,7 @@ import uuid
 
 from app.redis_client import redis_client
 from app.services import room_service as RoomService
+from app.utils.identifiers import normalize_skin_id
 from app.utils.redis_keys import RedisKeys
 
 #: How long a queue entry and its player marker stay valid.
@@ -82,10 +83,15 @@ class QueueService:
         avatar_url: str,
         target_players: int,
         pieces_count: int,
+        skin: str = "",
     ) -> dict | None:
         """
         Adds a player to the matchmaking queue and metadata store.
         If the queue is full, atomically claims the players and creates a room.
+
+        ``skin`` is the cosmetic token look picked by the client. It is
+        normalised here as well as at the entry point, so an unexpected value
+        can only ever degrade to the default look.
         """
         player_meta_key = f"player:{player_id}:meta"
         meta_data = {
@@ -93,6 +99,9 @@ class QueueService:
             "name": player_name,
             "avatar": avatar_url,
         }
+        skin = normalize_skin_id(skin)
+        if skin:
+            meta_data["skin"] = skin
         await redis_client.set(player_meta_key, json.dumps(meta_data), ex=QUEUE_ENTRY_TTL)
 
         queue_key = RedisKeys.matchmaking_queue(target_players, pieces_count)

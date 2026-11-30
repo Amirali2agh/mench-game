@@ -12,6 +12,16 @@ export interface Player {
   id: string;       // Unique identifier generated for the player (e.g., UUID)
   name: string;     // Display name chosen by the player (supports Persian characters)
   avatar: string;   // URL pointing to the player's profile picture or avatar
+  /**
+
+   * Id of the piece look this player wears (see `src/skins`). Optional: an
+
+   * older backend omits it and the board falls back to its default skin.
+
+   */
+
+  skin?: string;
+
 }
 
 /**
@@ -79,6 +89,10 @@ export interface PlayerMeta {
   id: string;
   name: string;
   avatar: string;
+  /** Piece look the platform assigned to this player, if any. */
+
+  skin?: string;
+
 }
 
 /**
@@ -171,8 +185,10 @@ export type ServerMessage =
 
 /**
  * Strongly typed payloads sent from the client to the server via Room WebSocket.
- * Includes rolling the dice, moving a piece, starting the next match, and passing
- * a turn the player cannot play.
+ * Includes rolling the dice, moving a piece, starting the next match, passing a
+
+ * turn the player cannot play, and changing the cosmetic piece look.
+
  */
 export type ClientAction =
   | { action: 'roll_dice' }
@@ -180,4 +196,9 @@ export type ClientAction =
   | { action: 'next_round' }
   /** @deprecated Server-side alias of `next_round`; kept for older clients. */
   | { action: 'restart_game' }
-  | { action: 'pass_turn' };
+  | { action: 'pass_turn' }
+
+  /** Cosmetic only: the server broadcasts a `sync_state` so the opponent sees it. */
+
+  | { action: 'set_skin'; skin: string };
+

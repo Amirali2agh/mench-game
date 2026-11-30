@@ -40,7 +40,9 @@ def test_websocket_queue_flow():
             player_name="Amir",
             avatar_url="http://avatar",
             target_players=2,
-            pieces_count=3
+            pieces_count=3,
+            # No `playerSkin` in the query string: the client keeps its default.
+            skin="",
         )
 
         # The player who completes the match is notified directly. Other
@@ -85,3 +87,29 @@ async def test_wait_for_match_reads_room_metadata_from_redis():
         ],
         "pieces_count": 3,
     })
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("&playerSkin=crown", "crown"),
+        ("&playerSkin=%20CROWN%20", "crown"),
+        ("", ""),
+        ("&playerSkin=evil%3Akey", ""),
+        ("&playerSkin=https%3A%2F%2Fevil.example%2Fx.svg", ""),
+    ],
+)
+def test_websocket_queue_normalises_the_skin(query, expected):
+    """The queue stores the look with the profile; a bad value is dropped."""
+    with patch(
+        "app.api.websocket.queue.QueueService", new_callable=AsyncMock
+    ) as mock_service:
+        mock_service.add_to_queue.return_value = None
+
+        client = TestClient(api_app)
+        with client.websocket_connect(
+            f"/ws/queue?playerId=p1&playerName=Amir&playerCount=2&piecesCount=4{query}"
+        ):
+            pass
+
+        assert mock_service.add_to_queue.await_args.kwargs["skin"] == expected

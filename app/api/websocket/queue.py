@@ -7,6 +7,7 @@ from app.config import settings
 from app.managers.queue_manager import queue_manager
 from app.services.queue_service import QueueService
 from app.redis_client import redis_client
+from app.utils.identifiers import normalize_skin_id
 from app.utils.limits import MAX_FRAME_BYTES, MAX_PLAYER_NAME_CHARS, TokenBucket, sanitize_text
 from app.utils.redis_keys import RedisKeys
 
@@ -89,6 +90,7 @@ async def websocket_queue_endpoint(
     playerId: str = Query(""),
     playerName: str = Query(""),
     playerAvatarUrl: str = Query(""),
+    playerSkin: str = Query(""),
     playerCount: int = Query(2),
     piecesCount: int = Query(4),
     token: str = Query(""),
@@ -97,7 +99,8 @@ async def websocket_queue_endpoint(
     Redis-backed matchmaking with worker-independent match delivery.
 
     The player id is taken from the signed token; ``playerId`` is only read in
-    the DEBUG dev flow.
+    the DEBUG dev flow. ``playerSkin`` is the cosmetic token look; a malformed
+    value is dropped and the client keeps its default.
     """
     player_id = await resolve_websocket_player(
         websocket, room_id=None, token=token, player_id=playerId
@@ -118,6 +121,7 @@ async def websocket_queue_endpoint(
             avatar_url=playerAvatarUrl,
             target_players=playerCount,
             pieces_count=piecesCount,
+            skin=normalize_skin_id(playerSkin),
         )
 
         if match_result:

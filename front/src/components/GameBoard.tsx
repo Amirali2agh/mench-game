@@ -39,6 +39,9 @@ import {
 } from "../utils/pieceMotion";
 import { canMovePiece } from "../utils/movement";
 import { prefersReducedMotion } from "../utils/motion";
+import { GAME_THEME, resolveSkin, skinAssetUrl } from "../skins";
+import { PieceToken } from "./PieceToken";
+import { SkinPicker } from "./SkinPicker";
 import type { ChatMessage } from "../hooks/useMenschSocket";
 
 interface GameBoardProps {
@@ -50,6 +53,13 @@ interface GameBoardProps {
   chatMessages: ChatMessage[];
   onSendChat: (text: string) => void;
   onPassTurn: () => void;
+  /**
+   * The look the local player picked on this device, if any. It only overrides
+   * the local seat: every other player's skin arrives in `gameState.players`.
+   */
+  localSkin?: string;
+  /** Called when the local player picks a different look. */
+  onSelectSkin?: (skinId: string) => void;
 }
 
 const COLOR_BY_SEAT: Record<number, string> = {
@@ -93,6 +103,25 @@ const HOME_CELL_SEATS = new Map<string, number>(
     cells.map((cell) => [`${cell.r},${cell.c}`, seat] as const),
   ),
 );
+
+/**
+ * The page backdrop, when a game theme supplies one.
+ *
+ * The image is layered under a scrim of the page colour: the panels, the chat
+ * and the header are light cards, so they have to stay readable over any photo.
+ * The theme ships empty, so this returns `undefined` and the flat page colour
+ * keeps painting exactly as before.
+ */
+function themeBackgroundStyle(): React.CSSProperties | undefined {
+  const background = GAME_THEME.background;
+  if (!background) return undefined;
+  const scrim = background.scrim ?? 0.82;
+  return {
+    backgroundImage: `linear-gradient(rgba(249,246,240,${scrim}), rgba(249,246,240,${scrim})), url("${skinAssetUrl(background.src)}")`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
+}
 
 /**
  * Cell coordinates (fractional) that a piece is painted at right now.
@@ -175,24 +204,6 @@ function goalTriangleStyle(side: Side, color: string): React.CSSProperties {
       };
   }
 }
-
-/** The glass disc every piece is drawn with (board, base and in-flight). */
-const PieceDisc: React.FC<{ color: string; className?: string }> = ({
-  color,
-  className = "",
-}) => (
-  <div
-    className={`rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] flex items-center justify-center relative ${className}`}
-  >
-    <div
-      className="w-[70%] h-[70%] rounded-full relative overflow-hidden"
-      style={{ backgroundColor: color }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-white/10 to-transparent rounded-full" />
-    </div>
-    <div className="absolute top-[8%] left-[15%] w-[30%] h-[20%] rounded-full bg-white/60 blur-[1px] rotate-[-20deg]" />
-  </div>
-);
 
 const PlayerAvatar: React.FC<{ name: string; avatar?: string }> = ({
   name,
@@ -303,6 +314,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   chatMessages,
   onSendChat,
   onPassTurn,
+  localSkin,
+  onSelectSkin,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -820,6 +833,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const colorSeatOf = (seat: number) => seatColorIndex(trackOffsets, seat);
   const colorOfSeat = (seat: number) => getColorForVisualIdx(colorSeatOf(seat));
 
+  /**
+   * The look a player wears.
+   *
+   * The local pick wins for the local seat so the header reacts on the spot (and
+   * still works against a backend that ignores `set_skin`); every other seat
+   * comes from the synced profile, and an unknown or missing id is the default
+   * disc. `-1` (an empty yard) also resolves to the default.
+   */
+  const skinFor = (playerIdx: number) =>
+    resolveSkin(
+      playerIdx >= 0 && playerIdx === localPlayerIdx && localSkin
+        ? localSkin
+        : players[playerIdx]?.skin,
+    );
 
   const getPlayerPanelPosition = (playerIdx: number): Corner | null => {
     if (!players[playerIdx]) return null;
@@ -886,7 +913,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                         : ""
                     }`}
                   >
-                    <PieceDisc
+                    <PieceToken
+                      skin={skinFor(ownerIdx)}
                       color={color}
                       className={`w-full h-full ${
                         isMovablePiece
@@ -971,7 +999,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const brPlayer = playerAtCorner("br");
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#F9F6F0] font-sans">
+    <div
+      className="min-h-screen w-full flex flex-col bg-[#F9F6F0] font-sans"
+      // Empty theme -> `undefined` -> the flat page colour, as before.
+      style={themeBackgroundStyle()}
+    >
       {/* ═══ TOP HEADER ═══ */}
       <header className="flex items-center justify-between px-4 pt-3 pb-1">
         <button
@@ -1002,8 +1034,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </span>
         </div>
 
-        {/* Keeps the title centred; the old star looked like a button but did nothing. */}
-        <div aria-hidden="true" className="w-[44px] h-[44px]" />
+        {/* The third slot either carries the skin picker or keeps the title
+            centred when the host does not allow a look change. */}
+        {onSelectSkin ? (
+          <SkinPicker
+            value={
+              localSkin ||
+              (localPlayerIdx >= 0 ? players[localPlayerIdx]?.skin ?? "" : "")
+            }
+            onChange={onSelectSkin}
+            color={
+              localPlayerIdx >= 0 ? colorOfSeat(localPlayerIdx) : undefined
+            }
+          />
+        ) : (
+          <div aria-hidden="true" className="w-[44px] h-[44px]" />
+        )}
       </header>
 
       {/* ═══ MAIN AREA: Player panels + Board + Dice ═══ */}
@@ -1131,7 +1177,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                             onClick={() => isMovable && onMovePiece(pieceIdx)}
                             className="rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
                           >
-                            <PieceDisc
+                            <PieceToken
+                              skin={skinFor(vIdx)}
                               color={color}
                               className={`w-full h-full ${
                                 isMovable

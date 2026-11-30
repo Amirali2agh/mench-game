@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { SkinPicker } from './SkinPicker';
 
 interface LobbyScreenProps {
   /**
@@ -14,15 +15,24 @@ interface LobbyScreenProps {
     name: string,
     avatar: string,
     playerCount: number,
-    piecesCount: number
+    piecesCount: number,
+    skin: string
   ) => void;
   /**
    * Indicates if the system is currently connecting to the matchmaking queue socket.
    */
   isConnecting: boolean;
+  /** The piece look picked on this device (see `src/skins`). */
+  skin: string;
+  onSelectSkin: (skinId: string) => void;
 }
 
-export const LobbyScreen: React.FC<LobbyScreenProps> = ({ onJoinQueue, isConnecting }) => {
+export const LobbyScreen: React.FC<LobbyScreenProps> = ({
+  onJoinQueue,
+  isConnecting,
+  skin,
+  onSelectSkin,
+}) => {
   // Local state for the player's name input (supports Persian typing seamlessly)
   const [name, setName] = useState<string>('');
   
@@ -45,7 +55,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ onJoinQueue, isConnect
     const finalAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(finalName)}`;
     
     // Pass parameters up to the parent App component
-    onJoinQueue(finalName, finalAvatar, playerCount, piecesCount);
+    onJoinQueue(finalName, finalAvatar, playerCount, piecesCount, skin);
   };
 
   return (
@@ -128,6 +138,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({ onJoinQueue, isConnect
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Piece look: the same choice the board header offers, so a player who
+            came in through matchmaking picks it before the match starts. */}
+        <div className="mb-8">
+          <label className="block text-sm font-semibold text-slate-300 mb-2">
+            ظاهر مهره
+          </label>
+          <SkinPicker
+            variant="full"
+            value={skin}
+            onChange={onSelectSkin}
+            disabled={isConnecting}
+          />
         </div>
 
         {/* Submit Button */}

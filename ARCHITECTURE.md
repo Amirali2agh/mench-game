@@ -76,6 +76,7 @@ ws://localhost:8000/ws/queue?token={token}&playerCount=2&piecesCount=4
 | `playerId` | string | no | – | *DEBUG only:* identity when no token is sent |
 | `playerName` | string | yes | – | Display name (Persian supported) |
 | `playerAvatarUrl` | string | no | `""` | Avatar URL stored with the profile |
+| `playerSkin` | string | no | `""` | Piece look id (`[a-z0-9_-]{1,32}`), stored with the profile |
 | `playerCount` | int | no | `2` | `2` or `4` seats |
 | `piecesCount` | int | no | `4` | `2`, `3` or `4` pieces per player |
 
@@ -149,7 +150,7 @@ everyone in the room:
     "player_count": 2,
     "pieces_count": 4,
     "players": [
-      { "id": "p1", "name": "علی", "avatar": "https://…" },
+      { "id": "p1", "name": "علی", "avatar": "https://…", "skin": "crown" },
       { "id": "p2", "name": "رضا", "avatar": "https://…" }
     ],
     "current_turn": 0,
@@ -175,6 +176,10 @@ everyone in the room:
 * `track_offsets` maps each seat (index in `players`) to its absolute starting
   cell on the circular track. Clients must use it instead of hard-coding
   offsets; it differs between two- and four-player matches.
+* `players[].skin` is the piece look of that seat. It is optional: when it is
+  absent the client falls back to its default look. The id is resolved against
+  the client's own registry, never fetched from a URL, so it cannot be used to
+  load remote content.
 * `status` is `playing` or `finished`. `winner_id` is set only when finished.
 * `eliminated_players` lists seats that forfeited; turn rotation skips them.
 
@@ -281,6 +286,24 @@ The author is the profile stored at connection time; a `playerName` in the
 frame is ignored, so a client cannot post as someone else. Control characters
 are stripped and the text is cut to 200 characters (see section 11).
 
+### 5.6 Change the piece look
+
+```json
+{ "action": "set_skin", "skin": "crown" }
+```
+
+Cosmetic only, and deliberately not tied to the turn: a seated player may change
+their own look at any time, including mid-move. The server normalises the id
+(trimmed, lowercased, `[a-z0-9_-]{1,32}`), writes it to the caller's seat in the
+game state and to their profile blob, and broadcasts the usual `sync_state`, so
+the opponent sees the new look immediately. The caller's seat is the only one
+that can change: the id comes from the authenticated socket, not the frame.
+
+A value outside the allowlist is rejected with
+`{"type": "error", "message": "Invalid skin id"}` and changes nothing. Unknown
+but well-formed ids are stored as-is and render as the client's default look —
+the backend does not keep a list of skins.
+
 ---
 
 ## 6. Board mapping and movement
@@ -363,9 +386,11 @@ reconnect) are no-ops. A rematch removes that claim.
   "player1_id": "p1",
   "player1_name": "علی",
   "player1_avatar": "",
+  "player1_skin": "crown",
   "player2_id": "p2",
   "player2_name": "رضا",
   "player2_avatar": "",
+  "player2_skin": "",
   "player_count": 2,
   "pieces_count": 4,
   "coin_bet": 0
@@ -377,6 +402,10 @@ reconnect) are no-ops. A rematch removes that claim.
 * `coin_bet`: integer `>= 0`.
 * `player1_id` (required), `player2_id` (optional): `[A-Za-z0-9_.-]{1,64}`.
 * `room_id` (optional): `[A-Za-z0-9_-]{1,64}`; generated when omitted.
+* `player1_skin` / `player2_skin` (optional): `[a-z0-9_-]{1,32}`. A value that
+  is malformed is **dropped, not rejected** (a cosmetic must never stop a paid
+  match); the field is then omitted from the player profile and echoed as `""`
+  in the response.
 
 Anything else is rejected with `422`. The game starts immediately when the
 roster is already complete (for example when both players are supplied).
@@ -386,14 +415,14 @@ seated player, which the WebView must present on its sockets.
 
 ### 8.2 `GET /api/rooms/{room_id}`
 
-Returns the room document (`room_id`, both player profiles, `status`,
-`coin_bet`), or `404`. Requires `X-API-Key`, or a `?token=` belonging to a
+Returns the room document (`room_id`, both player profiles including `skin`,
+`status`, `coin_bet`), or `404`. Requires `X-API-Key`, or a `?token=` belonging to a
 player seated in the room (`403` otherwise).
 
 ### 8.3 `POST /api/rooms/{room_id}/join`
 
 ```json
-{ "player_id": "p2", "player_name": "رضا", "player_avatar": "" }
+{ "player_id": "p2", "player_name": "رضا", "player_avatar": "", "player_skin": "" }
 ```
 
 Seats the player in the first free slot and starts the match when the roster
@@ -465,6 +494,7 @@ English and stable; the client maps known messages to Persian UI copy.
 | `Too many actions` | The socket's 10 actions/second budget is spent |
 | `Invalid room id` | A socket path room id outside the allowlist |
 | `Invalid room or seat` | `/ws/game` room id or seat number outside the allowlist |
+| `Invalid skin id` | `set_skin` with a value outside `[a-z0-9_-]{1,32}` |
 
 ---
 
@@ -482,6 +512,7 @@ subject, query string — before they can reach a Redis key, so a value such as
 | --- | --- |
 | player | `^[A-Za-z0-9_.-]{1,64}$` |
 | room | `^[A-Za-z0-9_-]{1,64}$` |
+| skin | `^[a-z0-9_-]{1,32}$` (trimmed and lowercased before it is checked) |
 
 Chat text is stripped of control characters and truncated to 200 characters;
 the client keeps the newest 50 messages.

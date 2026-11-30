@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app.api.websocket.room import router
 from app.services import room_service as RoomService
+from app.services.game_service import GameService
 
 # Setup a dummy FastAPI app to test the websocket room router in isolation
 api_app = FastAPI()
@@ -81,3 +82,81 @@ def test_websocket_room_roll_dice_action(fake_redis, monkeypatch):
         assert message["type"] == "sync_state"
         assert message["game"]["dice"] == 6
         assert message["game"]["dice_rolled"] is True
+
+
+# ─── Piece skins (issue #94) ────────────────────────────────────────────────
+
+
+def test_set_skin_broadcasts_the_new_look(fake_redis):
+    """A cosmetic change is the caller's own seat, and both clients see it."""
+    seed_room(fake_redis)
+
+    client = TestClient(api_app)
+    with client.websocket_connect("/ws/room/room1?playerId=p1&playerName=Amir") as websocket:
+        assert websocket.receive_json()["type"] == "sync_state"
+
+        websocket.send_json({"action": "set_skin", "skin": "crown"})
+
+        message = websocket.receive_json()
+        assert message["type"] == "sync_state"
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        assert skins == {"p1": "crown", "p2": None}
+
+    # The profile blob is updated too, so a reconnect keeps the look.
+    stored = json.loads(fake_redis.values["player:p1:meta"])
+    assert stored["skin"] == "crown"
+
+
+def test_set_skin_is_normalised_and_rejects_a_malformed_id(fake_redis):
+    seed_room(fake_redis)
+
+    client = TestClient(api_app)
+    with client.websocket_connect("/ws/room/room1?playerId=p1&playerName=Amir") as websocket:
+        assert websocket.receive_json()["type"] == "sync_state"
+
+        websocket.send_json({"action": "set_skin", "skin": "evil:key"})
+        assert websocket.receive_json() == {
+            "type": "error",
+            "message": "Invalid skin id",
+        }
+
+        # A capitalised id is accepted, and stored lowercase.
+        websocket.send_json({"action": "set_skin", "skin": " Crown "})
+        message = websocket.receive_json()
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        assert skins["p1"] == "crown"
+
+
+def test_set_skin_works_when_it_is_not_your_turn(fake_redis):
+    """Skins are not rules: any player may change theirs at any time."""
+    seed_room(fake_redis)
+
+    client = TestClient(api_app)
+    with client.websocket_connect("/ws/room/room1?playerId=p2&playerName=Bob") as websocket:
+        assert websocket.receive_json()["type"] == "sync_state"
+
+        # It is p1's turn; p2 may still pick a look.
+        websocket.send_json({"action": "set_skin", "skin": "chess"})
+        message = websocket.receive_json()
+        assert message["type"] == "sync_state"
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        assert skins == {"p1": None, "p2": "chess"}
+
+
+def test_set_player_skin_refuses_an_unseated_player(fake_redis):
+    """The socket can only name a seated caller; the service stays defensive
+    anyway, because it is the layer that owns the seat lookup."""
+    room = seed_room(fake_redis)
+    asyncio.run(RoomService.start_game("room1", room))
+
+    async def attempt():
+        try:
+            await GameService.set_player_skin("room1", "intruder", "crown")
+        except ValueError as exc:
+            return str(exc)
+        return None
+
+    assert asyncio.run(attempt()) == "You are not seated in this room"
+
+    state = asyncio.run(GameService.get_game("room1"))
+    assert all("skin" not in player for player in state["players"])

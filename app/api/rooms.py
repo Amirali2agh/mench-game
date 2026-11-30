@@ -12,6 +12,7 @@ from app.utils.identifiers import (
     OPTIONAL_ROOM_ID_PATTERN,
     PLAYER_ID_PATTERN,
     ROOM_ID_PATTERN,
+    normalize_skin_id,
 )
 
 router = APIRouter(prefix="/api")
@@ -31,11 +32,23 @@ class CreateRoomRequest(BaseModel):
     player2_id: str = Field(default="", pattern=r"^$|" + PLAYER_ID_PATTERN)
     player2_name: str = Field(default="", max_length=64)
     player2_avatar: str = Field(default="", max_length=512)
+    #: Cosmetic token look chosen for the player by the platform. The cap is
+    #: only a body-size guard: a value that is missing or malformed is dropped
+    #: by `normalize_skin_id` rather than failing a paid match.
+    player1_skin: str = Field(default="", max_length=512)
+    player2_skin: str = Field(default="", max_length=512)
     player_count: PlayerCount = 2
     pieces_count: PiecesCount = 4
     coin_bet: int = Field(default=0, ge=0)
 
-    @field_validator("player1_name", "player2_name", "player1_avatar", "player2_avatar")
+    @field_validator(
+        "player1_name",
+        "player2_name",
+        "player1_avatar",
+        "player2_avatar",
+        "player1_skin",
+        "player2_skin",
+    )
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
@@ -46,9 +59,11 @@ class RoomJoinResponse(BaseModel):
     player1_id: str
     player1_name: str
     player1_avatar: str
+    player1_skin: str = ""
     player2_id: str
     player2_name: str
     player2_avatar: str
+    player2_skin: str = ""
     status: str
     coin_bet: int = 0
     #: Signed tokens per seated player; the WebView must present one to connect.
@@ -59,15 +74,25 @@ class JoinRoomRequest(BaseModel):
     player_id: str = Field(..., pattern=PLAYER_ID_PATTERN)
     player_name: str = Field(default="", max_length=64)
     player_avatar: str = Field(default="", max_length=512)
+    player_skin: str = Field(default="", max_length=512)
 
-    @field_validator("player_name", "player_avatar")
+    @field_validator("player_name", "player_avatar", "player_skin")
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
 
 
-def _player_meta(player_id: str, name: str, avatar: str) -> dict:
-    return {"id": player_id, "name": name, "avatar": avatar}
+def _player_meta(player_id: str, name: str, avatar: str, skin: str = "") -> dict:
+    """Build a player profile blob.
+
+    ``skin`` is omitted when empty so a client that never sent one keeps the
+    three-key profile it has always had, and the board falls back to its
+    default look.
+    """
+    player = {"id": player_id, "name": name, "avatar": avatar}
+    if skin:
+        player["skin"] = skin
+    return player
 
 
 @router.post(
@@ -90,13 +115,17 @@ async def create_room(req: CreateRoomRequest):
     await RoomService.save_room(room_id, room)
 
     player_tokens: dict[str, str] = {}
-    for player_id, name, avatar in (
-        (req.player1_id, req.player1_name, req.player1_avatar),
-        (req.player2_id, req.player2_name, req.player2_avatar),
+    # Normalise once: a hostile or stale id becomes "" and the client falls back
+    # to its default skin instead of the room failing to open.
+    player1_skin = normalize_skin_id(req.player1_skin)
+    player2_skin = normalize_skin_id(req.player2_skin)
+    for player_id, name, avatar, skin in (
+        (req.player1_id, req.player1_name, req.player1_avatar, player1_skin),
+        (req.player2_id, req.player2_name, req.player2_avatar, player2_skin),
     ):
         if not player_id:
             continue
-        player = _player_meta(player_id, name, avatar)
+        player = _player_meta(player_id, name, avatar, skin)
         await redis_client.set(f"player:{player_id}:meta", json.dumps(player))
         room, _seat, error = await RoomService.register_player(room_id, player)
         if error:
@@ -111,9 +140,11 @@ async def create_room(req: CreateRoomRequest):
         player1_id=req.player1_id,
         player1_name=req.player1_name or "بازیکن ۱",
         player1_avatar=req.player1_avatar,
+        player1_skin=player1_skin,
         player2_id=req.player2_id,
         player2_name=req.player2_name or "",
         player2_avatar=req.player2_avatar,
+        player2_skin=player2_skin,
         status=room["status"],
         coin_bet=req.coin_bet,
         player_tokens=player_tokens,
@@ -141,9 +172,11 @@ async def get_room(
         player1_id=p1.get("id", ""),
         player1_name=p1.get("name", "بازیکن ۱"),
         player1_avatar=p1.get("avatar", ""),
+        player1_skin=p1.get("skin", ""),
         player2_id=p2.get("id", ""),
         player2_name=p2.get("name", ""),
         player2_avatar=p2.get("avatar", ""),
+        player2_skin=p2.get("skin", ""),
         status=room.get("status", RoomService.ROOM_STATUS_WAITING),
         coin_bet=room.get("coin_bet", 0),
     )
@@ -172,7 +205,12 @@ async def join_room(
             "expires_in": TOKEN_TTL_SECONDS,
         }
 
-    player = _player_meta(req.player_id, req.player_name, req.player_avatar)
+    player = _player_meta(
+        req.player_id,
+        req.player_name,
+        req.player_avatar,
+        normalize_skin_id(req.player_skin),
+    )
     room, seat, error = await RoomService.register_player(room_id, player)
     if error:
         status_code = 404 if error == "Room not found" else 400

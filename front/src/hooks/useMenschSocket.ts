@@ -7,6 +7,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { GameState, ServerMessage, ClientAction, GameInfoMessage } from '../types';
 import { sendToParent, getQueryParams, getWsBaseUrl } from '../utils/bridge';
 import { createPlayerId } from '../utils/playerIdentity';
+import { readStoredSkin, resolveSkin, storeSkin } from '../skins';
+
 import type { ConnectionHealth } from '../components/OwnConnectionOverlay';
 import {
   ROOM_TIMEOUT_MESSAGE,
@@ -46,6 +48,12 @@ export function useMenschSocket() {
   const externalPlayerId = queryParams.playerId || '';
   const externalPlayerName = queryParams.playerName || '';
   const externalPlayerAvatar = queryParams.playerAvatar || '';
+  // A look the host app already assigned. An empty value means "no preference":
+
+  // the server's choice (or the default) wins.
+
+  const externalPlayerSkin = queryParams.skin || '';
+
   // Signed identity handed over by the host; the server derives player_id from it.
   const externalToken = queryParams.token || '';
 
@@ -74,6 +82,22 @@ export function useMenschSocket() {
   );
   const [playerName, setPlayerName] = useState<string>(externalPlayerName);
   const [playerAvatar, setPlayerAvatar] = useState<string>(externalPlayerAvatar);
+  /**
+
+   * The look the local player picked. Empty means "nothing chosen on this
+
+   * device": the board then trusts the profile the server seated (Porteghal may
+
+   * assign one) and falls back to the default skin.
+
+   */
+
+  const [playerSkin, setPlayerSkin] = useState<string>(
+
+    () => externalPlayerSkin || readStoredSkin()
+
+  );
+
   const [roomId, setRoomId] = useState<string | null>(directRoomId);
 
   const wsBaseUrl = getWsBaseUrl();
@@ -215,9 +239,16 @@ export function useMenschSocket() {
     return disconnectAll;
   }, [connectToRoom, directRoomId, externalPlayerId, externalPlayerName, disconnectAll]);
 
-  const joinQueue = useCallback((name: string, avatar: string, playerCount: number, piecesCount: number) => {
+  const joinQueue = useCallback((name: string, avatar: string, playerCount: number, piecesCount: number, skin: string = playerSkin) => {
+
+    const chosenSkin = resolveSkin(skin).id;
+
     setPlayerName(name);
     setPlayerAvatar(avatar);
+    setPlayerSkin(chosenSkin);
+
+    storeSkin(chosenSkin);
+
     setConnectionState('connecting_queue');
     roomEndRef.current = 'none';
     setRoomEndReason('none');
@@ -229,7 +260,12 @@ export function useMenschSocket() {
       playerName: name,
       playerAvatarUrl: "",
       playerCount: playerCount.toString(),
-      piecesCount: piecesCount.toString()
+      piecesCount: piecesCount.toString(),
+
+      // The look travels with the queued profile so the matched room seats it.
+
+      playerSkin: chosenSkin,
+
     });
     if (externalToken) params.set('token', externalToken);
 
@@ -270,7 +306,8 @@ export function useMenschSocket() {
     ws.onclose = () => {
       setConnectionState((prev) => (prev === 'queue_waiting' ? 'idle' : prev));
     };
-  }, [disconnectAll, externalToken, playerId, wsBaseUrl, connectToRoom]);
+  }, [disconnectAll, externalToken, playerId, playerSkin, wsBaseUrl, connectToRoom]);
+
 
   const sendAction = useCallback((actionPayload: ClientAction) => {
     if (roomSocketRef.current && roomSocketRef.current.readyState === WebSocket.OPEN) {
@@ -295,6 +332,46 @@ export function useMenschSocket() {
   }, [sendAction]);
   const nextRound = useCallback(() => sendAction({ action: 'next_round' }), [sendAction]);
   const passTurn = useCallback(() => sendAction({ action: 'pass_turn' }), [sendAction]);
+
+
+  /**
+
+   * Change the local player's piece look.
+
+   *
+
+   * The state update is immediate, so the board reacts even if the socket is
+
+   * still connecting (or the backend is older and ignores the action); the room
+
+   * broadcast is what makes the opponent see it. Only ids from the registry are
+
+   * ever sent — an unknown value would be dropped by the server anyway.
+
+   */
+
+  const chooseSkin = useCallback((skinId: string) => {
+
+    const skin = resolveSkin(skinId);
+
+    setPlayerSkin(skin.id);
+
+    storeSkin(skin.id);
+
+    // Sent by hand rather than through `sendAction`, which warns when the socket
+
+    // is not open: picking a look before the room connects is legitimate.
+
+    const payload: ClientAction = { action: 'set_skin', skin: skin.id };
+
+    if (roomSocketRef.current && roomSocketRef.current.readyState === WebSocket.OPEN) {
+
+      roomSocketRef.current.send(JSON.stringify(payload));
+
+    }
+
+  }, []);
+
   const leaveGame = useCallback(() => {
     roomEndRef.current = 'left';
     setRoomEndReason('left');
@@ -386,6 +463,10 @@ export function useMenschSocket() {
     playerId,
     playerName,
     playerAvatar,
+    /** Look picked on this device; empty means "let the server decide". */
+
+    playerSkin,
+
     connectionState,
     gameState,
     disconnectedPlayer,
@@ -398,6 +479,8 @@ export function useMenschSocket() {
     leaveGame,
     passTurn,
     sendChatMessage,
+    chooseSkin,
+
     directRoomId,
     gameInfo,
     connectionHealth,

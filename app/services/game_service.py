@@ -98,6 +98,74 @@ class GameService:
         state["version"] = int(state.get("version", 0)) + 1
         await redis_client.set(RedisKeys.room_state(room_id), json.dumps(state), ex=7200)
 
+
+    @staticmethod
+
+    async def set_player_skin(room_id: str, player_id: str, skin_id: str) -> dict:
+
+        """Change the cosmetic token look of one seated player.
+
+
+
+        A skin is not a rule, so this is deliberately allowed on any turn and
+
+        in either order: blocking a cosmetic choice behind ``_ensure_can_act``
+
+        would make it depend on whose turn it is. Only the caller's own seat is
+
+        touched — the id comes from the authenticated socket, never from the
+
+        frame. The profile blob is updated too, so a reconnect resolves the
+
+        same look.
+
+        """
+
+        async with room_lock(room_id):
+
+            state = await GameService.get_game(room_id)
+
+            if not state:
+
+                raise ValueError("Game not active")
+
+
+
+            for player in state.get("players") or []:
+
+                if player.get("id") != player_id:
+
+                    continue
+
+                if player.get("skin") == skin_id:
+
+                    return state
+
+                player["skin"] = skin_id
+
+                await GameService.save_game(room_id, state)
+
+                break
+
+            else:
+
+                raise ValueError("You are not seated in this room")
+
+
+
+        raw = await redis_client.get(f"player:{player_id}:meta")
+
+        if raw:
+
+            profile = json.loads(raw)
+
+            profile["skin"] = skin_id
+
+            await redis_client.set(f"player:{player_id}:meta", json.dumps(profile))
+
+        return state
+
+
     @staticmethod
     async def roll_dice(room_id: str, player_id: str) -> RollResult:
         async with room_lock(room_id):

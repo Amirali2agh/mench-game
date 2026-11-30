@@ -24,6 +24,7 @@ export function App() {
     playerId,
     playerName,
     playerAvatar,
+    playerSkin,
     connectionState,
     gameState,
     disconnectedPlayer,
@@ -36,6 +37,7 @@ export function App() {
         leaveGame,
         passTurn,
         sendChatMessage,
+        chooseSkin,
         connectionHealth,
         roomTimedOut,
       } = useMenschSocket();
@@ -65,6 +67,8 @@ export function App() {
           chatMessages={chatMessages}
           onSendChat={sendChatMessage}
           onPassTurn={passTurn}
+          localSkin={playerSkin}
+          onSelectSkin={chooseSkin}
         />
       );
     }
@@ -99,6 +103,8 @@ export function App() {
       <LobbyScreen
         onJoinQueue={joinQueue}
         isConnecting={stateStr === 'connecting_queue'}
+        skin={playerSkin}
+        onSelectSkin={chooseSkin}
       />
     );
   };

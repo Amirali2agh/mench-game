@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img">
+  <!-- A classic pawn silhouette. `PieceToken` uses it as an alpha mask and
+       paints the seat colour through it, so the fill is flat on purpose:
+       shading is applied with CSS, not baked into the art. -->
+  <circle cx="50" cy="27" r="16" fill="#000" />
+  <ellipse cx="50" cy="42.5" rx="15" ry="4.5" fill="#000" />
+  <path
+    fill="#000"
+    d="M41.5 45h17c-1.6 4.2-3.1 7.1-4.7 9.4C61.3 61.6 67 70.6 68.5 81H31.5c1.5-10.4 7.2-19.4 14.8-26.6-1.6-2.3-3.2-5.2-4.8-9.4z"
+  />
+  <rect x="20" y="78" width="60" height="15" rx="7" fill="#000" />
+</svg>
