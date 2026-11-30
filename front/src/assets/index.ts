@@ -1,29 +1,49 @@
 /**
- * The board's image slots.
+ * The board's image assets.
  *
- * Every look the game draws from a file is listed here and nowhere else: drop
- * the file at that path and the board picks it up. No component changes, no
- * rebuild flags — only the bundle that already contains `public/`.
+ * Two kinds of file, both plain images:
  *
- * Missing art is not an error. A piece falls back to the glass disc the board
- * has always drawn, and a missing backdrop just leaves the flat page colour, so
- * the game is never broken by a file that has not been made yet.
+ * - **piece arts**, one image per skin, owned by a player. The id lives in the
+ *   player profile (`player:{id}:meta.skin`) and travels in `sync_state`, so a
+ *   player with an art plays with it and everyone at the table sees it — the
+ *   rest keep the factory pieces the board draws itself;
+ * - **the backdrop**, one image for the game screen.
+ *
+ * Everything is declared here and nowhere else: drop the file at the path and
+ * the board picks it up. Missing art is not an error — a player without an art
+ * (or with one whose file has not been added yet) is drawn as the factory glass
+ * disc, and a missing backdrop leaves the flat page colour.
  */
 
 /**
- * One image per colour seat: `0` red, `1` blue, `2` green, `3` yellow — the
- * same order as `COLOR_BY_SEAT` in `GameBoard` and `playerColors` in
- * `utils/colors.ts`.
+ * Piece arts by id.
+ *
+ * The ids are the values a profile may carry: lowercase ASCII, no path and no
+ * scheme, because the backend only ever hands back an id and the board resolves
+ * it here. Add one line per art and drop the file next to the others.
  */
-export const PIECE_ART: Partial<Record<number, string>> = {
-  0: "media/pieces/red.webp",
-  1: "media/pieces/blue.webp",
-  2: "media/pieces/green.webp",
-  3: "media/pieces/yellow.webp",
+export const PIECE_SKINS: Record<string, string> = {
+  neon: "media/pieces/neon.webp",
+  gold: "media/pieces/gold.webp",
+  candy: "media/pieces/candy.webp",
 };
 
 /** Optional backdrop for the game screen, behind the board and the panels. */
 export const BOARD_BACKGROUND = "media/background.webp";
+
+/**
+ * Image of an art id, or `null` when the player has none.
+ *
+ * A malformed id, an art from a newer build, or no id at all resolves to
+ * `null`, which the board renders as its factory pieces instead of failing.
+ */
+export function pieceSkinSrc(id?: string | null): string | null {
+  if (typeof id !== "string") return null;
+  const key = id.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PIECE_SKINS, key)
+    ? PIECE_SKINS[key]
+    : null;
+}
 
 /**
  * Absolute URL of a bundled file.

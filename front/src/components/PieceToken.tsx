@@ -1,5 +1,5 @@
 /**
- * A piece's appearance: the art file for its colour, or the glass disc.
+ * A piece's appearance: the art image owned by its player, or the factory disc.
  *
  * This is only the visual inside the piece box. The board keeps the behaviour —
  * the wrapper owns `transform`, the hop/flight animations, the stacking offset,
@@ -7,15 +7,15 @@
  * can never disturb a move that is in flight.
  *
  * The disc stays underneath until the image has actually loaded and fades out
- * then, which means a slow, missing or broken file shows the disc the board has
- * always drawn instead of a hole or a broken-image icon.
+ * then, which means a slow, missing or broken file shows the factory piece the
+ * board has always drawn instead of a hole or a broken-image icon.
  */
 
 import React, { useState } from "react";
-import { assetUrl, PIECE_ART } from "../assets";
+import { assetUrl, pieceSkinSrc } from "../assets";
 
-/** The glass disc every piece is drawn with when there is no art for it. */
-const PieceDisc: React.FC<{ color: string; className?: string }> = ({
+/** The factory piece: the glass disc every piece is drawn with by default. */
+const FactoryDisc: React.FC<{ color: string; className?: string }> = ({
   color,
   className = "",
 }) => (
@@ -33,9 +33,9 @@ const PieceDisc: React.FC<{ color: string; className?: string }> = ({
 );
 
 export interface PieceTokenProps {
-  /** Canonical colour seat of the piece: 0 red, 1 blue, 2 green, 3 yellow. */
-  colorSeat: number;
-  /** Seat colour, used by the disc fallback. */
+  /** Art id owned by the piece's player; empty or unknown means "factory". */
+  skinId?: string | null;
+  /** Seat colour, used by the factory disc. */
   color: string;
   /** Placement classes the call site used for the disc. */
   className?: string;
@@ -44,20 +44,20 @@ export interface PieceTokenProps {
 type ArtState = "loading" | "ready" | "broken";
 
 export const PieceToken: React.FC<PieceTokenProps> = ({
-  colorSeat,
+  skinId,
   color,
   className = "",
 }) => {
-  const src = PIECE_ART[colorSeat];
+  const src = pieceSkinSrc(skinId);
   const [artState, setArtState] = useState<ArtState>("loading");
-  const showArt = Boolean(src) && artState === "ready";
+  const showArt = artState === "ready";
 
   return (
     <div className={`relative rounded-full ${className}`}>
-      <PieceDisc
+      <FactoryDisc
         color={color}
         className={`absolute inset-0 transition-opacity duration-150 ${
-          showArt ? "opacity-0" : "opacity-100"
+          src && showArt ? "opacity-0" : "opacity-100"
         }`}
       />
 

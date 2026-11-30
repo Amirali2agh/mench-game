@@ -12,6 +12,12 @@ export interface Player {
   id: string;       // Unique identifier generated for the player (e.g., UUID)
   name: string;     // Display name chosen by the player (supports Persian characters)
   avatar: string;   // URL pointing to the player's profile picture or avatar
+  /**
+   * Piece art owned by this player (see `src/assets`). Optional: without
+   * it — or with an id this build does not know — the board draws its
+   * factory pieces.
+   */
+  skin?: string;
 }
 
 /**
@@ -79,6 +85,8 @@ export interface PlayerMeta {
   id: string;
   name: string;
   avatar: string;
+  /** Piece art the platform assigned to this player, if any. */
+  skin?: string;
 }
 
 /**

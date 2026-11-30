@@ -182,12 +182,14 @@ function goalTriangleStyle(side: Side, color: string): React.CSSProperties {
  * The game screen's backdrop.
  *
  * The image is optional and lives at `public/media/background.webp` (see
- * `src/assets`): the board simply asks for it. While the file is missing the
- * scrim paints the flat page colour and the screen looks exactly as it did
- * before, so art can be dropped in later without touching this component.
+ * `src/assets`): the board simply asks for it. The scrim only washes it enough
+ * to keep the light panels readable, and it is the one number to tune.
+ *
+ * While the file is missing, the scrim paints the page colour over the page
+ * colour, so the screen looks exactly as it did before.
  */
 function pageBackgroundStyle(): React.CSSProperties {
-  const scrim = "rgba(249,246,240,0.82)";
+  const scrim = "rgba(249,246,240,0.45)";
   return {
     backgroundImage: `linear-gradient(${scrim}, ${scrim}), url("${assetUrl(BOARD_BACKGROUND)}")`,
     backgroundSize: "cover",
@@ -398,6 +400,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     coord: GridCoord;
     /** True while this piece is drawn flying out of its base. */
     ghost: boolean;
+    /** Piece art owned by this piece's player; undefined means "factory". */
+    skin?: string;
     /** Position inside the stack of pieces sharing a cell. */
     stackIndex: number;
     stackCount: number;
@@ -434,6 +438,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         vIdx,
         playerId: player.id,
         pieceIdx: i,
+        skin: player.skin,
         pos: realPos,
         visualPos: ghost ? -1 : visualPos,
         coord,
@@ -888,7 +893,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     }`}
                   >
                     <PieceToken
-                      colorSeat={colorSeat}
+                      skinId={ownerIdx >= 0 ? players[ownerIdx]?.skin : undefined}
                       color={color}
                       className={`w-full h-full ${
                         isMovablePiece
@@ -1074,6 +1079,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                         vIdx,
                         playerId: pId,
                         pieceIdx,
+                        skin,
                         coord,
                         ghost,
                         stackIndex,
@@ -1139,7 +1145,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                             className="rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
                           >
                             <PieceToken
-                              colorSeat={colorSeatOf(vIdx)}
+                              skinId={skin}
                               color={color}
                               className={`w-full h-full ${
                                 isMovable

@@ -76,6 +76,7 @@ ws://localhost:8000/ws/queue?token={token}&playerCount=2&piecesCount=4
 | `playerId` | string | no | – | *DEBUG only:* identity when no token is sent |
 | `playerName` | string | yes | – | Display name (Persian supported) |
 | `playerAvatarUrl` | string | no | `""` | Avatar URL stored with the profile |
+| `playerSkin` | string | no | `""` | Piece art id owned by the player (`[a-z0-9_-]{1,32}`) |
 | `playerCount` | int | no | `2` | `2` or `4` seats |
 | `piecesCount` | int | no | `4` | `2`, `3` or `4` pieces per player |
 
@@ -132,9 +133,12 @@ ws://localhost:8000/ws/room/{room_id}?token={token}
 | `token` | string | yes* | Signed identity; the player must already be seated in the room |
 | `playerId` | string | no | *DEBUG only:* identity when no token is sent |
 | `playerName` | string | no | Fallback display name in DEBUG mode |
+| `playerSkin` | string | no | Piece art id, used only when no profile is stored |
 
-The display name is resolved from the stored profile (`player:{id}:meta`) when
-one exists; the query parameter is only a fallback.
+The display name and the piece art are resolved from the stored profile
+(`player:{id}:meta`) when one exists; the query parameters are only a fallback.
+The profile owns the art, so a client cannot restyle a seat that was already
+seated.
 
 ### 4.1 Initial sync
 
@@ -149,7 +153,7 @@ everyone in the room:
     "player_count": 2,
     "pieces_count": 4,
     "players": [
-      { "id": "p1", "name": "علی", "avatar": "https://…" },
+      { "id": "p1", "name": "علی", "avatar": "https://…", "skin": "gold" },
       { "id": "p2", "name": "رضا", "avatar": "https://…" }
     ],
     "current_turn": 0,
@@ -175,6 +179,10 @@ everyone in the room:
 * `track_offsets` maps each seat (index in `players`) to its absolute starting
   cell on the circular track. Clients must use it instead of hard-coding
   offsets; it differs between two- and four-player matches.
+* `players[].skin` is the piece art owned by that seat. It is optional: without
+  it the client draws its factory pieces. It is an **id**, resolved against the
+  client's own image registry (`front/src/assets`), never a URL — the backend
+  stores it in the profile and echoes it, but never fetches anything.
 * `status` is `playing` or `finished`. `winner_id` is set only when finished.
 * `eliminated_players` lists seats that forfeited; turn rotation skips them.
 
@@ -363,9 +371,11 @@ reconnect) are no-ops. A rematch removes that claim.
   "player1_id": "p1",
   "player1_name": "علی",
   "player1_avatar": "",
+  "player1_skin": "gold",
   "player2_id": "p2",
   "player2_name": "رضا",
   "player2_avatar": "",
+  "player2_skin": "",
   "player_count": 2,
   "pieces_count": 4,
   "coin_bet": 0
@@ -377,6 +387,9 @@ reconnect) are no-ops. A rematch removes that claim.
 * `coin_bet`: integer `>= 0`.
 * `player1_id` (required), `player2_id` (optional): `[A-Za-z0-9_.-]{1,64}`.
 * `room_id` (optional): `[A-Za-z0-9_-]{1,64}`; generated when omitted.
+* `player1_skin` / `player2_skin` (optional): `[a-z0-9_-]{1,32}`. A value that is
+  malformed is **dropped, not rejected** (a cosmetic must never stop a paid
+  match); the profile then omits the field and the response echoes `""`.
 
 Anything else is rejected with `422`. The game starts immediately when the
 roster is already complete (for example when both players are supplied).
@@ -386,14 +399,14 @@ seated player, which the WebView must present on its sockets.
 
 ### 8.2 `GET /api/rooms/{room_id}`
 
-Returns the room document (`room_id`, both player profiles, `status`,
-`coin_bet`), or `404`. Requires `X-API-Key`, or a `?token=` belonging to a
+Returns the room document (`room_id`, both player profiles including `skin`,
+`status`, `coin_bet`), or `404`. Requires `X-API-Key`, or a `?token=` belonging to a
 player seated in the room (`403` otherwise).
 
 ### 8.3 `POST /api/rooms/{room_id}/join`
 
 ```json
-{ "player_id": "p2", "player_name": "رضا", "player_avatar": "" }
+{ "player_id": "p2", "player_name": "رضا", "player_avatar": "", "player_skin": "" }
 ```
 
 Seats the player in the first free slot and starts the match when the roster
@@ -482,6 +495,7 @@ subject, query string — before they can reach a Redis key, so a value such as
 | --- | --- |
 | player | `^[A-Za-z0-9_.-]{1,64}$` |
 | room | `^[A-Za-z0-9_-]{1,64}$` |
+| piece art | `^[a-z0-9_-]{1,32}$` (trimmed and lowercased before it is checked) |
 
 Chat text is stripped of control characters and truncated to 200 characters;
 the client keeps the newest 50 messages.

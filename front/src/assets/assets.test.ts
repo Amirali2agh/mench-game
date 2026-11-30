@@ -1,40 +1,41 @@
 /**
- * Contract tests for the image slots.
+ * Contract tests for the image assets.
  *
- * The art is dropped in after the code ships, so the only thing that can go
- * wrong here is a path that no file will ever match. These tests pin the shape
- * of those paths and the URL join, not the pixels.
+ * The art is dropped in after the code ships, so the only things that can go
+ * wrong here are a path no file will ever match and an id the board cannot
+ * resolve. These tests pin those, not the pixels.
  */
 import assert from "node:assert/strict";
 import { existsSync, statSync } from "node:fs";
 import test from "node:test";
 
-import { BOARD_BACKGROUND, PIECE_ART, assetUrl } from "./index.ts";
+import {
+  BOARD_BACKGROUND,
+  PIECE_SKINS,
+  assetUrl,
+  pieceSkinSrc,
+} from "./index.ts";
 
-/** Paths that live under `front/public/` and are copied verbatim. */
+/** A path under `front/public/`, which Vite copies verbatim. */
 function publicPath(path: string): string {
   return new URL(`../../public/${path}`, import.meta.url).pathname;
 }
 
-/** Every declared slot that is a real path, backdrop first. */
-const SLOTS: string[] = [BOARD_BACKGROUND, ...Object.values(PIECE_ART)].filter(
-  (path): path is string => typeof path === "string",
-);
+const SLOTS = [BOARD_BACKGROUND, ...Object.values(PIECE_SKINS)];
 
-test("there is one art slot per colour seat", () => {
-  assert.deepEqual(Object.keys(PIECE_ART).sort(), ["0", "1", "2", "3"]);
-  for (const path of Object.values(PIECE_ART)) {
-    assert.ok(path, "every seat needs a path (the file itself may be missing)");
+test("art ids are wire-safe: lowercase, no path, no scheme", () => {
+  const ids = Object.keys(PIECE_SKINS);
+  assert.ok(ids.length > 0, "at least one art id is needed to try the mechanism");
+
+  for (const id of ids) {
+    assert.match(id, /^[a-z0-9_-]{1,32}$/, `${id} would be rejected by the server`);
   }
 });
 
-test("art paths are plain, unique, relative paths under public/", () => {
-  assert.equal(new Set(SLOTS).size, SLOTS.length, "two slots share one file");
-
-  assert.ok(SLOTS.length >= 5, "the backdrop and four pieces are declared");
+test("art paths are plain, unique, relative image paths", () => {
+  assert.equal(new Set(SLOTS).size, SLOTS.length, "two art ids share one file");
 
   for (const path of SLOTS) {
-    assert.ok(path, "an empty path would resolve to the public root");
     assert.match(
       path,
       /^[a-z0-9][a-z0-9_./-]*\.(webp|png|svg|avif)$/,
@@ -45,11 +46,22 @@ test("art paths are plain, unique, relative paths under public/", () => {
   }
 });
 
+test("an art id resolves to its file, and anything else to the factory", () => {
+  const [id, path] = Object.entries(PIECE_SKINS)[0];
+
+  assert.equal(pieceSkinSrc(id), path);
+  assert.equal(pieceSkinSrc(` ${id.toUpperCase()} `), path);
+
+  for (const unknown of [undefined, null, "", "   ", "no-such-art", "../etc/passwd"]) {
+    assert.equal(pieceSkinSrc(unknown as string | null | undefined), null);
+  }
+});
+
 test("assetUrl joins the path onto the Vite base URL", () => {
-  assert.equal(assetUrl("media/pieces/red.webp", "/"), "/media/pieces/red.webp");
+  assert.equal(assetUrl("media/background.webp", "/"), "/media/background.webp");
   assert.equal(
-    assetUrl("media/pieces/red.webp", "/game/"),
-    "/game/media/pieces/red.webp",
+    assetUrl("media/background.webp", "/game/"),
+    "/game/media/background.webp",
   );
 });
 
