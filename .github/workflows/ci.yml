@@ -112,6 +112,33 @@ jobs:
       - name: Build the production bundle
         run: npx vite build
 
+  frontend-image:
+    name: Frontend image (docker build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build --tag mench-front:ci front
+      - name: Serve the bundle and probe it
+        run: |
+          set -eu
+          docker run --detach --name front-ci --publish 8080:8080 mench-front:ci
+          trap 'docker logs front-ci; docker rm --force front-ci' EXIT
+          for _ in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8080/; then break; fi
+            sleep 1
+          done
+          # The shell is served with its mount point.
+          curl --fail --silent http://127.0.0.1:8080/ | grep --quiet 'id="root"'
+          # A client route falls back to the shell instead of a 404.
+          curl --fail --silent http://127.0.0.1:8080/some/deep/link | grep --quiet 'id="root"'
+          # /api is proxied, so with no backend reachable nginx answers 502 and
+          # not the SPA shell.
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/api/rooms/x)
+          test "$status" = "502"
+      - name: Check the container runs unprivileged
+        run: test "$(docker run --rm --entrypoint id mench-front:ci -u)" != "0"
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest

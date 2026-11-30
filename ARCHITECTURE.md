@@ -15,12 +15,15 @@ docker compose up --build
 
 | Endpoint | URL |
 | --- | --- |
+| Game (browser) | `http://localhost:8080` |
 | REST base | `http://localhost:8000` |
 | WebSocket base | `ws://localhost:8000` |
 | Health probe | `http://localhost:8000/health` |
 
-`/health` reports Redis connectivity as well as process liveness. For local
-(non-Docker) development see `README.md`.
+The client container serves the bundle on 8080 and proxies `/api/*` and `/ws/*`
+to the backend, so the browser uses one origin. `/health` reports Redis
+connectivity as well as process liveness. For local (non-Docker) development see
+`README.md`.
 
 ---
 

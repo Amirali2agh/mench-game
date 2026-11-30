@@ -52,27 +52,37 @@ the board mapping, Redis keys and TTLs.
 
 ## Quick start
 
-### Docker Compose (backend + Redis)
+### Docker Compose (frontend + backend + Redis)
 
 ```bash
 docker compose up --build
+# Game  http://localhost:8080
 # REST  http://localhost:8000
 # WS    ws://localhost:8000
-# Probe curl http://localhost:8000/health
+# Probe curl http://localhost:8080/ and http://localhost:8000/health
 ```
 
-Redis is only reachable from the compose network (it has no password), and the
-backend waits for its healthcheck before starting.
+The client is served by nginx on port `8080` (`FRONTEND_PORT` overrides it) and
+reaches the API through the same origin: the bundled proxy forwards `/api/*`
+and `/ws/*` to the `web` service, so no build-time origin and no CORS
+configuration is needed. Redis is only reachable from the compose network (it
+has no password), and both the backend and the client wait for the backend
+healthcheck before starting.
 
-The image installs the pinned runtime dependencies only and runs as an
-unprivileged `app` user. Restricted networks can opt in to a mirror index:
+Both images install pinned dependencies only and run unprivileged (`app` for
+the backend, the nginx user for the client). Restricted networks can opt in to
+mirrors:
 
 ```bash
 docker build --build-arg PIP_INDEX_URL=https://mirror2.chabokan.net/pypi/simple/ .
+docker build --build-arg NPM_REGISTRY=https://<mirror>/npm/ front
 ```
 
-The frontend is not part of this image; run it from `front/` (below) or serve
-`front/dist` behind a reverse proxy (see [Deployment](#deployment)).
+The client image (`front/Dockerfile`) is a two-stage build: Node 24 compiles the
+bundle, `nginxinc/nginx-unprivileged` serves it. Build `VITE_API_BASE_URL` /
+`VITE_WS_BASE_URL` into it only when the API lives on another origin; serving
+`front/dist` from your own reverse proxy instead of this image stays supported
+(see [Deployment](#deployment)).
 
 ### Local development
 

@@ -1,0 +1,22 @@
+# The image is built with `./front` as its context. Only sources, manifests and
+# the nginx template belong in it.
+
+# Dependencies and build output are produced inside the build stage.
+node_modules
+dist
+.vite
+
+# Per-machine configuration and secrets; the build args replace the VITE_* file.
+.env
+.env.*
+!.env.example
+
+# Browser harness (`npm run test:anim`) and local tooling artifacts: not part of
+# the bundle, and the image has no Chrome to run them.
+animation.test.mjs
+*.log
+coverage
+
+# Editor and OS noise.
+.DS_Store
+*.swp

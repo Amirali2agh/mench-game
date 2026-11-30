@@ -13,7 +13,8 @@ __pycache__
 .ruff_cache
 
 # Frontend sources and the vendored dependency tree are not needed to build the
-# backend image; they only inflate the build context.
+# backend image; they only inflate the build context. The client has its own
+# image and its own context (`front/Dockerfile`, `front/.dockerignore`).
 front/node_modules
 front/dist
 front/.vite
