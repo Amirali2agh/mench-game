@@ -60,6 +60,12 @@ the broken image is dropped, so the board can never show a hole.
 Change the extension in `front/src/assets/index.ts` (`gold.webp` → `gold.png`).
 Nothing else refers to the filenames.
 
+## Brief for whoever makes the art
+
+`docs/art-brief.md` holds the sizes, formats and ready-to-paste prompts for an
+image generator (or an illustrator), plus a checklist to run before dropping a
+file in here.
+
 ## Licence
 
 Only add files you have the right to ship; record the source and licence here
