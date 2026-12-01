@@ -132,6 +132,34 @@ npx vite build
 `npm run dev` ignores the proxy and connects to port 8000 of the page host, so
 the local backend must listen there.
 
+### 3.1 Frontend image
+
+`front/Dockerfile` packages the same build: a Node 24 stage runs `npm ci` and
+`npm run build`, an unprivileged nginx stage serves `dist` on port **8080**.
+
+```bash
+docker build --tag mench-front ./front
+docker run --detach --name mench-front --publish 127.0.0.1:8080:8080 \
+  --env BACKEND_HOST=127.0.0.1:8002 mench-front
+```
+
+`BACKEND_HOST` is the only setting the image reads at start-up: it is the
+`host:port` the bundled nginx configuration proxies `/api/` and `/ws/` to
+(`docker compose` sets it to the `web` service). The name is resolved per
+request through the container's own nameservers, so compose's embedded DNS, a
+plain docker bridge and a cluster DNS all work without configuration; to pin a
+resolver, start the container with
+`--env NGINX_ENTRYPOINT_LOCAL_RESOLVERS=0 --env NGINX_LOCAL_RESOLVERS=<ip>`.
+The container runs as uid 101 on 8080, revalidates `index.html`, caches the
+hashed `/assets/*` for a year, and answers its own `HEALTHCHECK` on `/`. It
+keeps serving the shell while the API is down (proxied paths answer `502`), so a
+backend restart does not blank the page.
+
+The image is a drop-in replacement for the static half of the proxy below: put
+the TLS terminator in front of it and forward everything to port 8080, or keep
+serving `front/dist` directly if nginx/Caddy on the host is preferred. Both
+layouts are supported; do not proxy `/api/*` and `/ws/*` twice.
+
 ## 4. Reverse proxy (Caddy)
 
 ```
@@ -177,6 +205,9 @@ WebSocket upgrades need no extra configuration in Caddy; nginx needs
 - [ ] The frontend was built with the intended `VITE_API_BASE_URL` and
       `VITE_WS_BASE_URL` (both empty when the proxy serves `/api` and `/ws`),
       and `VITE_ALLOWED_HOSTS` is only used for development.
+- [ ] If the client runs from the image, `BACKEND_HOST` points at the backend
+      (`host:port` reachable from that container) and the TLS proxy forwards to
+      port 8080.
 - [ ] A cross-origin iframe host opens the game with
       `?parentOrigin=https://<host>` so bridge messages stay targeted.
 - [ ] TLS is terminated by the proxy; the client uses `wss://`.
@@ -197,6 +228,13 @@ systemctl restart mench
 
 Run the test suite (`python -m pytest -q` and the three frontend gates) on the
 exact commit before restarting.
+
+A container deployment rebuilds instead of installing on the host:
+
+```bash
+docker compose build --pull
+docker compose up --detach
+```
 
 ## 7. Rotating the shared secrets
 
