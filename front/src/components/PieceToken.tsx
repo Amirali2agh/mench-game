@@ -1,5 +1,5 @@
 /**
- * A piece's appearance: the art image owned by its player, or the factory disc.
+ * A piece's appearance: the art image for its seat, or the factory disc.
  *
  * This is only the visual inside the piece box. The board keeps the behaviour —
  * the wrapper owns `transform`, the hop/flight animations, the stacking offset,
@@ -12,7 +12,7 @@
  */
 
 import React, { useState } from "react";
-import { assetUrl, pieceSkinSrc } from "../assets";
+import { assetUrl, pieceArt } from "../assets";
 
 /** The factory piece: the glass disc every piece is drawn with by default. */
 const FactoryDisc: React.FC<{ color: string; className?: string }> = ({
@@ -48,29 +48,37 @@ export const PieceToken: React.FC<PieceTokenProps> = ({
   color,
   className = "",
 }) => {
-  const src = pieceSkinSrc(skinId);
+  const art = pieceArt(skinId);
   const [artState, setArtState] = useState<ArtState>("loading");
-  const showArt = artState === "ready";
+  const showArt = art !== null && artState === "ready";
+  // A round token delivered on a square, opaque background is clipped to a disc
+  // here instead of in the file: the game's pieces are round, and the art must
+  // stay exactly as it was uploaded.
+  const clipped = art?.clip === "circle";
 
   return (
     <div className={`relative rounded-full ${className}`}>
       <FactoryDisc
         color={color}
         className={`absolute inset-0 transition-opacity duration-150 ${
-          src && showArt ? "opacity-0" : "opacity-100"
+          showArt ? "opacity-0" : "opacity-100"
         }`}
       />
 
-      {src && artState !== "broken" && (
+      {art && artState !== "broken" && (
         <img
-          src={assetUrl(src)}
+          src={assetUrl(art.src)}
           alt=""
           draggable={false}
           onLoad={() => setArtState("ready")}
           onError={() => setArtState("broken")}
-          className={`absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-150 ${
-            showArt ? "opacity-100" : "opacity-0"
-          }`}
+          className={`absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-150 ${
+            clipped
+              ? // `object-cover` + a slight zoom pushes the antialiased rim of
+                // the drawn circle outside the clip, so no dark edge stays.
+                "object-cover rounded-full scale-[1.03]"
+              : "object-contain"
+          } ${showArt ? "opacity-100" : "opacity-0"}`}
         />
       )}
     </div>

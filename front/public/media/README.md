@@ -6,6 +6,7 @@ Everything here is an image and everything here is optional. Files live at
 | File | Used for | Suggested size |
 |------|----------|----------------|
 | `background.png` | the game screen, behind the board, the panels and the chat | 1024×1536, as generated |
+| `pieces/classic.png` | the two-player fallback, and any player who owns `classic` | 1254×1254, as delivered (issue #97) |
 | `pieces/<art-id>.png` | the pieces of the player who **owns** that art | 1024×1024, as generated |
 
 ## Piece arts are owned by a player
@@ -19,15 +20,18 @@ The ids are declared in `front/src/assets/index.ts`:
 
 ```ts
 export const PIECE_SKINS: Record<string, string> = {
-  neon: "media/pieces/neon.png",
-  gold: "media/pieces/gold.png",
-  candy: "media/pieces/candy.png",
+  classic: { src: "media/pieces/classic.png", clip: "circle" },
 };
 ```
 
 Adding an art is therefore one line plus one file. The ids must stay lowercase
 ASCII (`^[a-z0-9_-]{1,32}$`) because they travel in the profile and the backend
 drops anything else.
+
+An art may also declare `clip: "circle"`. That is for art delivered as a round
+token on a square, opaque background (no alpha, e.g. a generated PNG with a black
+backdrop): the renderer clips it to a disc in CSS instead of asking anyone to cut
+the file out. `classic` uses it.
 
 Where the profile gets its `skin`:
 
