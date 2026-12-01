@@ -46,6 +46,9 @@ export function useMenschSocket() {
   const externalPlayerId = queryParams.playerId || '';
   const externalPlayerName = queryParams.playerName || '';
   const externalPlayerAvatar = queryParams.playerAvatar || '';
+  // Piece art owned by this player. The platform puts it in the profile; the
+  // query string is how a host (or a local run) hands it over.
+  const externalPlayerSkin = queryParams.skin || '';
   // Signed identity handed over by the host; the server derives player_id from it.
   const externalToken = queryParams.token || '';
 
@@ -119,6 +122,7 @@ export function useMenschSocket() {
 
     const roomParams = new URLSearchParams({ playerId: pId, playerName: pName });
     if (externalToken) roomParams.set('token', externalToken);
+    if (externalPlayerSkin) roomParams.set('playerSkin', externalPlayerSkin);
     const wsUrl = `${wsBaseUrl}/ws/room/${rId}?${roomParams.toString()}`;
     const ws = new WebSocket(wsUrl);
     roomSocketRef.current = ws;
@@ -204,7 +208,7 @@ export function useMenschSocket() {
       setConnectionHealth(healthAfterSocketDrop(roomEndRef.current));
       setConnectionState((prev) => (prev === 'finished' ? 'finished' : 'idle'));
     };
-  }, [wsBaseUrl, disconnectAll, clearDiceTimeout, externalToken, directRoomId]);
+  }, [wsBaseUrl, disconnectAll, clearDiceTimeout, externalToken, externalPlayerSkin, directRoomId]);
 
   useEffect(() => {
     if (directRoomId && externalPlayerId) {
@@ -232,6 +236,8 @@ export function useMenschSocket() {
       piecesCount: piecesCount.toString()
     });
     if (externalToken) params.set('token', externalToken);
+    // The art travels with the queued profile, so the matched room seats it.
+    if (externalPlayerSkin) params.set('playerSkin', externalPlayerSkin);
 
     const wsUrl = `${wsBaseUrl}/ws/queue?${params.toString()}`;
     const ws = new WebSocket(wsUrl);
@@ -270,7 +276,7 @@ export function useMenschSocket() {
     ws.onclose = () => {
       setConnectionState((prev) => (prev === 'queue_waiting' ? 'idle' : prev));
     };
-  }, [disconnectAll, externalToken, playerId, wsBaseUrl, connectToRoom]);
+  }, [disconnectAll, externalToken, externalPlayerSkin, playerId, wsBaseUrl, connectToRoom]);
 
   const sendAction = useCallback((actionPayload: ClientAction) => {
     if (roomSocketRef.current && roomSocketRef.current.readyState === WebSocket.OPEN) {

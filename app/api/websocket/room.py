@@ -10,7 +10,11 @@ from app.redis_client import redis_client
 from app.services.prize_service import report_winner, update_room_status
 from app.api.security import reject_websocket, resolve_websocket_player
 from app.services.auth import AuthError, verify_player_token
-from app.utils.identifiers import is_valid_player_id, is_valid_room_id
+from app.utils.identifiers import (
+    is_valid_player_id,
+    is_valid_room_id,
+    normalize_skin_id,
+)
 from app.utils.limits import (
     MAX_CHAT_CHARS,
     MAX_FRAME_BYTES,
@@ -228,12 +232,23 @@ async def handle_gameplay_loop(
             await websocket.send_json({"type": "error", "message": f"An unexpected error occurred: {str(e)}"})
 
 
-async def _load_player_meta(player_id: str, player_name: str) -> dict:
-    """Prefer the stored player profile, fall back to the query parameters."""
+async def _load_player_meta(player_id: str, player_name: str, skin: str = "") -> dict:
+    """Resolve a player profile, stored blob first.
+
+    ``skin`` is the piece art the client presented on the query string. It only
+    fills the gap when there is no stored profile, because the profile is what
+    owns the art: the queue writes it before the room exists, and the platform
+    writes it when it opens a room. A malformed value is dropped and the board
+    keeps its factory pieces.
+    """
     raw = await redis_client.get(f"player:{player_id}:meta")
     if raw:
         return json.loads(raw)
-    return {"id": player_id, "name": player_name, "avatar": ""}
+    player = {"id": player_id, "name": player_name, "avatar": ""}
+    skin = normalize_skin_id(skin)
+    if skin:
+        player["skin"] = skin
+    return player
 
 
 async def _prepare_room(websocket: WebSocket, room_id: str, player: dict) -> dict | None:
@@ -310,14 +325,17 @@ async def websocket_room_endpoint(
     room_id: str,
     playerId: str = Query(""),
     playerName: str = Query(""),
+    playerSkin: str = Query(""),
     token: str = Query(""),
 ):
     """
     WebSocket endpoint for active Mensch game rooms.
 
     The player id comes from the signed token; ``playerId`` is only read in the
-    DEBUG dev flow. The complete roster is persisted in Redis; the game starts
-    as soon as every configured seat is filled.
+    DEBUG dev flow. ``playerSkin`` is the piece art owned by this player; it is
+    cosmetic, validated, and echoed to the whole room. The complete roster is
+    persisted in Redis; the game starts as soon as every configured seat is
+    filled.
     """
     if not is_valid_room_id(room_id):
         await reject_websocket(websocket, "Invalid room id")
@@ -332,7 +350,7 @@ async def websocket_room_endpoint(
     await room_manager.connect(room_id, player_id, websocket)
 
     try:
-        player = await _load_player_meta(player_id, playerName)
+        player = await _load_player_meta(player_id, playerName, playerSkin)
         state = await _prepare_room(websocket, room_id, player)
         if state is None:
             room_manager.disconnect(room_id, player_id, websocket)

@@ -87,6 +87,19 @@ function stateFromLocation(): GameState {
     state.pieces[PLAYER_IDS[LOCAL_SEAT]] = positions.length ? positions : [-1];
   }
 
+  // `?players=2` mounts the two-seat layout (facing corners). That is the mode
+  // that hands a seat the fallback art, so it is worth previewing here.
+  if (params.get("players") === "2") {
+    state.player_count = 2;
+    state.players = [state.players[LOCAL_SEAT], state.players[2]];
+    state.track_offsets = [20, 0];
+    state.pieces = {
+      [PLAYER_IDS[LOCAL_SEAT]]: state.pieces[PLAYER_IDS[LOCAL_SEAT]],
+      [PLAYER_IDS[2]]: state.pieces[PLAYER_IDS[2]] ?? [-1, -1, -1, -1],
+    };
+    state.current_turn = 0;
+  }
+
   const turn = params.get("turn");
   if (turn !== null) {
     const parsed = Number.parseInt(turn, 10);

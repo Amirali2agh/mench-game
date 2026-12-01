@@ -81,3 +81,51 @@ def test_websocket_room_roll_dice_action(fake_redis, monkeypatch):
         assert message["type"] == "sync_state"
         assert message["game"]["dice"] == 6
         assert message["game"]["dice_rolled"] is True
+
+
+
+# ─── Piece arts (issue #94) ─────────────────────────────────────────────────
+
+
+def test_a_joining_player_brings_the_art_from_its_profile(fake_redis):
+    """The art is part of the profile, so the seat is created with it and the
+    whole table renders that player's pieces."""
+    seed_room(fake_redis, players=("p1",))
+
+    client = TestClient(api_app)
+    with client.websocket_connect(
+        "/ws/room/room1?playerId=p2&playerName=Bob&playerSkin=gold"
+    ) as websocket:
+        message = websocket.receive_json()
+
+        assert message["type"] == "sync_state"
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        # Only the joining player: p1's profile carried no art.
+        assert skins == {"p1": None, "p2": "gold"}
+
+
+def test_a_stored_profile_wins_over_the_query_string(fake_redis):
+    """The profile owns the art; a stray parameter cannot override it."""
+    seed_room(fake_redis)
+
+    client = TestClient(api_app)
+    with client.websocket_connect(
+        "/ws/room/room1?playerId=p1&playerName=Amir&playerSkin=gold"
+    ) as websocket:
+        message = websocket.receive_json()
+
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        assert skins == {"p1": None, "p2": None}
+
+
+def test_a_malformed_art_in_the_url_is_ignored(fake_redis):
+    seed_room(fake_redis, players=("p1",))
+
+    client = TestClient(api_app)
+    with client.websocket_connect(
+        "/ws/room/room1?playerId=p2&playerName=Bob&playerSkin=evil%3Akey"
+    ) as websocket:
+        message = websocket.receive_json()
+
+        skins = {player["id"]: player.get("skin") for player in message["game"]["players"]}
+        assert skins == {"p1": None, "p2": None}
