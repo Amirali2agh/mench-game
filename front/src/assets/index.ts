@@ -10,9 +10,13 @@
  * - **the backdrop**, one image for the game screen.
  *
  * Everything is declared here and nowhere else: drop the file at the path and
- * the board picks it up. Missing art is not an error — a player without an art
- * (or with one whose file has not been added yet) is drawn as the factory glass
- * disc, and a missing backdrop leaves the flat page colour.
+ * the board picks it up. The format is PNG because that is what an image model
+ * hands back with a real alpha channel — the file is used exactly as generated,
+ * with no crop, no resize and no re-encode.
+ *
+ * Missing art is not an error — a player without an art (or with one whose file
+ * has not been added yet) is drawn as the factory glass disc, and a missing
+ * backdrop leaves the flat page colour.
  */
 
 /**
@@ -23,13 +27,13 @@
  * it here. Add one line per art and drop the file next to the others.
  */
 export const PIECE_SKINS: Record<string, string> = {
-  neon: "media/pieces/neon.webp",
-  gold: "media/pieces/gold.webp",
-  candy: "media/pieces/candy.webp",
+  neon: "media/pieces/neon.png",
+  gold: "media/pieces/gold.png",
+  candy: "media/pieces/candy.png",
 };
 
 /** Optional backdrop for the game screen, behind the board and the panels. */
-export const BOARD_BACKGROUND = "media/background.webp";
+export const BOARD_BACKGROUND = "media/background.png";
 
 /**
  * Image of an art id, or `null` when the player has none.

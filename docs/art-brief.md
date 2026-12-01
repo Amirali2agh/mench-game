@@ -11,26 +11,30 @@ documented in `front/public/media/README.md`.
 
 ## 1. Sizes, format, weight
 
-| Asset | Generate at | Deliver at | Format | Transparency | Weight |
-|---|---|---|---|---|---|
-| Piece token | 1024×1024 | **512×512** (256 is fine) | PNG-24 with alpha, or lossless WebP | **yes, required** | ≤ 40 KB |
-| Backdrop (phone) | 1440×2560 | 1440×2560 | WebP (quality 80) or JPEG | no | ≤ 300 KB |
-| Backdrop (square/desktop) | 2048×2048 | 2048×2048 | WebP (quality 80) or JPEG | no | ≤ 400 KB |
+| Asset | Generate at | Deliver at | Format | Transparency |
+|---|---|---|---|---|
+| Piece token | 1024×1024 | **the file exactly as generated** | PNG-24 with alpha | **yes, required** |
+| Backdrop | 1024×1536 portrait | **the file exactly as generated** | PNG (or JPEG if the tool only does that) | no |
+
+Nothing in this pipeline is post-processed: no crop, no resize, no background
+removal, no re-encode. The brief asks the model for a picture that is already in
+the final shape so the file can be dropped in untouched. That is why the target
+is a square token that fills its frame and a portrait backdrop.
 
 Why these numbers:
 
 - A piece is drawn inside a box of `0.8 × cell` (`GameBoard`, `PieceToken`). On a
   480 px board a cell is ~40 px, so the piece is **~32 CSS px** — about 95 device
-  pixels on a 3× phone. 256 px is already 2.7× that; 512 px leaves room for a
-  future larger board.
+  pixels on a 3× phone. A 1024 px square is therefore plenty and, since nothing is
+  resized, it is the number the model should produce.
 - The piece box is square and the image is fitted with `object-contain`, so the
   **frame of the file is the visible frame** — any empty margin in the file makes
   the piece smaller on the board.
 - The backdrop is painted with `background-size: cover`, so it is cropped at the
   edges. Keep the important content away from the borders and the centre calm
   (the board sits in the middle).
-- Only one backdrop file is used (`front/public/media/background.webp`). Pick the
-  orientation of the main target (the WebView is portrait, so 1440×2560).
+- Only one backdrop file is used (`front/public/media/background.png`). The
+  WebView is portrait, so ask for a portrait (9:16) frame.
 
 ---
 
@@ -122,21 +126,22 @@ Two extra constraints that matter more than they look:
 ## 5. Checklist before dropping a file in
 
 - [ ] Piece: alpha channel present (open it on a checkered background).
-- [ ] Piece: the object touches none of the frame edges and fills ~90–95 % of it.
+- [ ] Piece: the object touches none of the frame edges and fills ~90–95 % of it
+      (this is the only reason a piece can look small: the file is used as-is).
 - [ ] Piece: readable when scaled down to 32 × 32 px (shrink it and look).
 - [ ] Piece: no baked shadow, no text, no watermark.
 - [ ] Backdrop: no text, no board, no pieces; the middle is calm.
 - [ ] Backdrop: still readable when 45 % cream is painted over it.
-- [ ] Sizes and weights match the table in section 1.
+- [ ] The file was not resized, cropped or re-encoded: it is the model's output.
 - [ ] Files are named for their id and recorded in a licence note if they are not
       original work (see `front/public/media/README.md`).
 
 ## 6. Where the files go
 
 ```
-front/public/media/background.webp        → the game screen backdrop
-front/public/media/pieces/<art-id>.webp   → one file per art in PIECE_SKINS
-front/src/assets/index.ts                 → add one line per new art id
+front/public/media/background.png        → the game screen backdrop
+front/public/media/pieces/<art-id>.png   → one file per art in PIECE_SKINS
+front/src/assets/index.ts                → add one line per new art id
 ```
 
 After replacing a file, a browser or WebView may keep the old one cached; a hard

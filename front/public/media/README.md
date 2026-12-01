@@ -5,8 +5,8 @@ Everything here is an image and everything here is optional. Files live at
 
 | File | Used for | Suggested size |
 |------|----------|----------------|
-| `background.webp` | the game screen, behind the board, the panels and the chat | 1920×1080, ≤ 200 KB |
-| `pieces/<art-id>.webp` | the pieces of the player who **owns** that art | 256×256, ≤ 20 KB |
+| `background.png` | the game screen, behind the board, the panels and the chat | 1024×1536, as generated |
+| `pieces/<art-id>.png` | the pieces of the player who **owns** that art | 1024×1024, as generated |
 
 ## Piece arts are owned by a player
 
@@ -19,9 +19,9 @@ The ids are declared in `front/src/assets/index.ts`:
 
 ```ts
 export const PIECE_SKINS: Record<string, string> = {
-  neon: "media/pieces/neon.webp",
-  gold: "media/pieces/gold.webp",
-  candy: "media/pieces/candy.webp",
+  neon: "media/pieces/neon.png",
+  gold: "media/pieces/gold.png",
+  candy: "media/pieces/candy.png",
 };
 ```
 
@@ -47,7 +47,9 @@ the broken image is dropped, so the board can never show a hole.
 - **Transparent, square, full-bleed.** The board sizes it to 80% of a cell
   (roughly 30 CSS px on a phone), and the box already leaves room for the movable
   ring, so padding baked into the file only makes the piece smaller.
-- **256×256 is enough.** A piece is never drawn larger than ~60 device pixels.
+- **Use the generated file as it is.** No crop, no resize, no background removal:
+  the board scales the image down itself. A 1024×1024 PNG is fine; if the tool
+  can also export a smaller copy, smaller loads faster in the WebView.
 - **High contrast, no text, no direction.** The board is `dir=ltr` and nothing is
   mirrored; a piece has to read on both the cream board and the saturated yard.
 - **The seat colour stays visible around it** (yard, start cell, home column), so
@@ -57,8 +59,9 @@ the broken image is dropped, so the board can never show a hole.
 
 ## Using PNG instead of WebP
 
-Change the extension in `front/src/assets/index.ts` (`gold.webp` → `gold.png`).
-Nothing else refers to the filenames.
+The paths are `.png` because that is what an image model outputs with alpha. If
+your tool exports `.webp` or `.jpg` instead, edit the extension in
+`front/src/assets/index.ts`; nothing else refers to the filenames.
 
 ## Brief for whoever makes the art
 
