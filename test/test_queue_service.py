@@ -156,3 +156,48 @@ async def test_remove_from_queue_keeps_a_marker_of_another_queue():
         await QueueService.remove_from_queue("p1", 2, pieces_count=3)
 
         mock_redis.delete.assert_not_awaited()
+
+@pytest.mark.asyncio
+async def test_add_to_queue_stores_the_profile_art():
+    """The art has to be in the profile blob: the room seats players from it."""
+    with patch("app.services.queue_service.redis_client", new_callable=AsyncMock) as mock_redis:
+        mock_redis.eval.return_value = []
+
+        await QueueService.add_to_queue(
+            player_id="p1",
+            player_name="Amir",
+            avatar_url="",
+            target_players=2,
+            pieces_count=4,
+            skin="gold",
+        )
+
+        mock_redis.set.assert_any_call(
+            "player:p1:meta",
+            json.dumps({"id": "p1", "name": "Amir", "avatar": "", "skin": "gold"}),
+            ex=3600,
+        )
+
+
+@pytest.mark.parametrize("value", ["", "with space", "evil:key", "https://evil/x.svg", 42])
+@pytest.mark.asyncio
+async def test_add_to_queue_drops_a_malformed_art(value):
+    """A cosmetic value can only ever degrade to the factory pieces."""
+    with patch("app.services.queue_service.redis_client", new_callable=AsyncMock) as mock_redis:
+        mock_redis.eval.return_value = []
+
+        await QueueService.add_to_queue(
+            player_id="p1",
+            player_name="Amir",
+            avatar_url="",
+            target_players=2,
+            pieces_count=4,
+            skin=value,
+        )
+
+        mock_redis.set.assert_any_call(
+            "player:p1:meta",
+            json.dumps({"id": "p1", "name": "Amir", "avatar": ""}),
+            ex=3600,
+        )
+

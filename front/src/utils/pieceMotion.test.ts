@@ -15,24 +15,33 @@ import {
   stackOffset,
 } from "./pieceMotion.ts";
 
-const GEOMETRY = { pitch: 40, size: 32, overlap: 0 };
+const GEOMETRY = { pitch: 42, cell: 40, size: 32, overlap: 0 };
 
 describe("pieceTransform", () => {
   it("centres the piece inside the cell", () => {
     assert.equal(pieceTransform({ r: 0, c: 0 }, GEOMETRY), "translate3d(4px, 4px, 0)");
   });
 
-  it("follows the board pitch", () => {
+  it("advances by the stride, which includes the grid gap", () => {
     assert.equal(
       pieceTransform({ r: 2, c: 3 }, GEOMETRY),
-      `translate3d(${3 * 40 + 4}px, ${2 * 40 + 4}px, 0)`,
+      `translate3d(${3 * GEOMETRY.pitch + 4}px, ${2 * GEOMETRY.pitch + 4}px, 0)`,
+    );
+  });
+
+  it("stays centred on the last cell, where a wrong pitch drifts most", () => {
+    // The board has ten gaps on a side. Centring with `width / 11` instead of
+    // `(width + gap) / 11` leaves the last column and row a few pixels off.
+    assert.equal(
+      pieceTransform({ r: 10, c: 10 }, GEOMETRY),
+      `translate3d(${10 * GEOMETRY.pitch + 4}px, ${10 * GEOMETRY.pitch + 4}px, 0)`,
     );
   });
 
   it("applies the stacking nudge on both axes", () => {
     assert.equal(
       pieceTransform({ r: 1, c: 1 }, { ...GEOMETRY, overlap: 5 }),
-      "translate3d(49px, 39px, 0)",
+      `translate3d(${GEOMETRY.pitch + 4 + 5}px, ${GEOMETRY.pitch + 4 - 5}px, 0)`,
     );
   });
 });

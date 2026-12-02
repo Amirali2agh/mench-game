@@ -142,3 +142,91 @@ def test_join_room_is_idempotent_for_a_seated_player(fake_redis):
     assert second.json()["player_num"] == 2
     meta = json.loads(asyncio.run(fake_redis.get(f"room:{room_id}:meta")))
     assert len(meta["players"]) == 2
+
+
+# ─── Piece arts (issue #94) ─────────────────────────────────────────────────
+
+
+def test_create_room_carries_each_player_art(fake_redis):
+    """The platform may open a room with the art each profile already owns."""
+    client = TestClient(api_app)
+
+    response = client.post(
+        "/api/rooms",
+        json=_valid_payload(
+            player1_skin="gold",
+            player2_id="p2",
+            player2_name="P2",
+            player2_skin="neon",
+        ),
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["player1_skin"] == "gold"
+    assert body["player2_skin"] == "neon"
+
+    meta = json.loads(asyncio.run(fake_redis.get(f"room:{body['room_id']}:meta")))
+    assert meta["players_meta"]["1"]["skin"] == "gold"
+    assert meta["players_meta"]["2"]["skin"] == "neon"
+
+
+@pytest.mark.parametrize(
+    "value", ["Gold!", "evil:key", "https://evil.example/x.svg", "a" * 40]
+)
+def test_create_room_drops_a_malformed_art(fake_redis, value):
+    """A bad cosmetic must never fail a match: it is dropped instead."""
+    client = TestClient(api_app)
+
+    response = client.post("/api/rooms", json=_valid_payload(player1_skin=value))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["player1_skin"] == ""
+
+    meta = json.loads(asyncio.run(fake_redis.get(f"room:{body['room_id']}:meta")))
+    # Absent rather than empty: a profile with no art keeps its three-key shape
+    # and the board draws its factory pieces.
+    assert "skin" not in meta["players_meta"]["1"]
+
+
+def test_art_ids_are_normalised_on_creation(fake_redis):
+    client = TestClient(api_app)
+
+    response = client.post("/api/rooms", json=_valid_payload(player1_skin=" Gold "))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["player1_skin"] == "gold"
+
+
+def test_join_room_carries_the_art(fake_redis):
+    client = TestClient(api_app)
+    created = client.post("/api/rooms", json=_valid_payload()).json()
+    room_id = created["room_id"]
+
+    joined = client.post(
+        f"/api/rooms/{room_id}/join",
+        json={"player_id": "p2", "player_name": "P2", "player_skin": "gold"},
+    )
+
+    assert joined.status_code == 200, joined.text
+    meta = json.loads(asyncio.run(fake_redis.get(f"room:{room_id}:meta")))
+    assert meta["players_meta"]["2"]["skin"] == "gold"
+
+
+def test_room_state_exposes_each_player_own_art(fake_redis):
+    """`sync_state.players[].skin` is what lets the opponent draw it."""
+    client = TestClient(api_app)
+    created = client.post(
+        "/api/rooms",
+        json=_valid_payload(player1_skin="gold", player2_id="p2", player2_skin="neon"),
+    ).json()
+
+    room = asyncio.run(RoomService.get_room(created["room_id"]))
+    state = asyncio.run(RoomService.start_game(created["room_id"], room))
+
+    assert state is not None
+    assert {p["id"]: p.get("skin") for p in state["players"]} == {
+        "p1": "gold",
+        "p2": "neon",
+    }
