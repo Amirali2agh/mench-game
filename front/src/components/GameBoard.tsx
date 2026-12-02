@@ -35,6 +35,7 @@ import {
   hopPoints,
   pieceTransform,
   stackOffset,
+  type CellGeometry,
   type GridPoint,
 } from "../utils/pieceMotion";
 import { canMovePiece } from "../utils/movement";
@@ -103,13 +104,19 @@ const HOME_CELL_SEATS = new Map<string, number>(
  * keeps a hop that is superseded mid-flight from jumping: the new keyframes
  * start where the piece actually is.
  */
-function paintedPoint(element: HTMLElement, pitch: number): GridPoint | null {
+function paintedPoint(
+  element: HTMLElement,
+  geometry: CellGeometry,
+): GridPoint | null {
   const matrix = /matrix\(([^)]*)\)/.exec(getComputedStyle(element).transform);
   if (!matrix) return null;
   const parts = matrix[1].split(",").map(Number);
   if (parts.length < 6) return null;
-  const pad = (pitch - pitch * 0.8) / 2;
-  return { r: (parts[5] - pad) / pitch, c: (parts[4] - pad) / pitch };
+  const pad = (geometry.cell - geometry.size) / 2;
+  return {
+    r: (parts[5] - pad) / geometry.pitch,
+    c: (parts[4] - pad) / geometry.pitch,
+  };
 }
 
 /**
@@ -543,6 +550,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   // ═══ Board measurement for piece animation ═══
   const boardRef = useRef<HTMLDivElement>(null);
   const [cellPitch, setCellPitch] = useState(0);
+  const [cellSize, setCellSize] = useState(0);
 
   useLayoutEffect(() => {
     const board = boardRef.current;
@@ -550,8 +558,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     const measure = () => {
       const grid = board.querySelector(".grid");
       if (!grid) return;
-      const rect = grid.getBoundingClientRect();
-      setCellPitch(rect.width / 11);
+      // The grid has ten gaps on an eleven-cell side, so the distance between
+      // two cell edges is `(width + gap) / 11`. Measuring `width / 11` instead
+      // (the average cell *plus a tenth of the gaps*) drifts pieces left and up
+      // by up to a gap across the board — the off-centre pieces.
+      const width = grid.getBoundingClientRect().width;
+      const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
+      const pitch = (width + gap) / 11;
+      setCellPitch(pitch);
+      setCellSize(Math.max(pitch - gap, 0));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -583,6 +598,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     }
 
     const immediate: Record<string, number> = {};
+    const geometry: CellGeometry = {
+      pitch: cellPitch,
+      cell: cellSize,
+      size: cellSize * 0.8,
+      overlap: 0,
+    };
 
     players.forEach((player, seat) => {
       if (!player) return;
@@ -616,7 +637,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             element &&
             animationsRef.current.has(key) &&
             hopMetaRef.current.has(key)
-              ? paintedPoint(element, cellPitch)
+              ? paintedPoint(element, geometry)
               : null;
           // A flight may still be running for this piece: hand the key over.
           animationsRef.current.get(key)?.cancel();
@@ -661,7 +682,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         const inFlight = animationsRef.current.get(key);
         const inFlightMeta = hopMetaRef.current.get(key);
         let startPosition = from;
-        const painted = inFlight ? paintedPoint(element, cellPitch) : null;
+        const painted = inFlight ? paintedPoint(element, geometry) : null;
         if (inFlight && inFlightMeta) {
           const timing = inFlight.effect?.getComputedTiming();
           const progress =
@@ -683,7 +704,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
         const cells = hopPoints(startPosition, to, coordOf);
         const points = painted ? [painted, ...cells] : cells;
-        const geometry = { pitch: cellPitch, size: cellPitch * 0.8, overlap: 0 };
         const animation = element.animate(
           points.map((point) => ({ transform: pieceTransform(point, geometry) })),
           { duration: HOP_STEP_MS * (points.length - 1), easing: "linear" },
@@ -721,6 +741,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   }, [
     animInitialized,
     cellPitch,
+    cellSize,
     gameState?.pieces,
     gameState?.track_offsets,
     pieces,
@@ -731,7 +752,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   // One straight flight from the board to the base, or the other way round.
   useLayoutEffect(() => {
     if (cellPitch <= 0) return;
-    const geometry = { pitch: cellPitch, size: cellPitch * 0.8, overlap: 0 };
+    const geometry: CellGeometry = {
+      pitch: cellPitch,
+      cell: cellSize,
+      size: cellSize * 0.8,
+      overlap: 0,
+    };
 
     Object.values(transits).forEach((transit) => {
       if (startedTransitsRef.current.get(transit.key) === transit) return;
@@ -790,7 +816,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         () => settle(false, animation), // cancelled: the newer state decides
       );
     });
-  }, [cellPitch, transits]);
+  }, [cellPitch, cellSize, transits]);
 
   // Cancel hops that are still running when the board unmounts.
   useEffect(() => {
@@ -1077,7 +1103,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </div>
 
               {/* ═══ Animated piece overlay ═══ */}
-              {cellPitch > 0 &&
+              {cellPitch > 0 && cellSize > 0 &&
                 allRenderedPieces.filter((p) => p.visualPos >= 0 || p.ghost)
                   .length > 0 && (
                   <div
@@ -1103,7 +1129,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                           pId === localPlayerId &&
                           isPieceMovable(pieceIdx);
 
-                        const pieceSize = cellPitch * 0.8;
+                        const pieceSize = cellSize * 0.8;
                         const overlapOffset = stackOffset(stackIndex, stackCount);
                         const color = colorOfSeat(vIdx);
 
@@ -1144,6 +1170,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                               height: `${pieceSize}px`,
                               transform: pieceTransform(coord, {
                                 pitch: cellPitch,
+                                cell: cellSize,
                                 size: pieceSize,
                                 overlap: overlapOffset,
                               }),

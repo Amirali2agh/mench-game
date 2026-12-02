@@ -12,8 +12,15 @@ export interface GridPoint {
 }
 
 export interface CellGeometry {
-  /** Size of one grid cell in pixels (one eleventh of the board). */
+  /**
+   * Distance between the left (or top) edges of two adjacent cells: the cell plus
+   * the grid gap. The grid has ten gaps on an eleven-cell side, so this is
+   * `(width + gap) / 11` and never `width / 11` — using the latter drifts a piece
+   * up to a few pixels left and up by the last column and row.
+   */
   pitch: number;
+  /** Size of one cell in pixels, *without* the gap. */
+  cell: number;
   /** Rendered diameter of a piece in pixels. */
   size: number;
   /** Horizontal/vertical nudge used to fan out stacked pieces. */
@@ -33,9 +40,12 @@ export const TRANSIT_MS = 320;
 
 /** Transform that centres a piece inside `point`. */
 export function pieceTransform(point: GridPoint, geometry: CellGeometry): string {
-  const { pitch, size, overlap } = geometry;
-  const x = point.c * pitch + (pitch - size) / 2 + overlap;
-  const y = point.r * pitch + (pitch - size) / 2 - overlap;
+  const { pitch, cell, size, overlap } = geometry;
+  // Centre the piece in the *cell*, not in the stride: the gap belongs to the
+  // space between cells, not around the piece.
+  const pad = (cell - size) / 2;
+  const x = point.c * pitch + pad + overlap;
+  const y = point.r * pitch + pad - overlap;
   return `translate3d(${x}px, ${y}px, 0)`;
 }
 
