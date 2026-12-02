@@ -12,7 +12,6 @@ import test from "node:test";
 import {
   BOARD_BACKGROUND,
   PIECE_SKINS,
-  TWO_PLAYER_SKIN,
   assetUrl,
   pieceArt,
 } from "./index.ts";
@@ -65,14 +64,6 @@ test("an art id resolves to its declaration, and anything else to nothing", () =
   for (const unknown of [undefined, null, "", "   ", "no-such-art", "../etc/passwd"]) {
     assert.equal(pieceArt(unknown as string | null | undefined), null);
   }
-});
-
-test("the two-player fallback names an art that exists", () => {
-  assert.ok(TWO_PLAYER_SKIN, "a two-player match needs a fallback id");
-  assert.ok(
-    pieceArt(TWO_PLAYER_SKIN),
-    `${TWO_PLAYER_SKIN} is handed out by the mode but is not in PIECE_SKINS`,
-  );
 });
 
 test("assetUrl joins the path onto the Vite base URL", () => {

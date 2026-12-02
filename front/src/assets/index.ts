@@ -3,9 +3,9 @@
  *
  * Two kinds of file, both plain images:
  *
- * - **piece arts**, one image per skin. An art can be owned by a player (its id
+ * - **piece arts**, one image per skin. An art is owned by a player: its id
  *   lives in the profile and travels in `sync_state`, so the opponent draws the
- *   same pieces) or handed out by the game as a default for a mode;
+ *   same pieces. A seat with no art keeps the factory disc in its own colour;
  * - **the backdrop**, one image for the game screen.
  *
  * Everything is declared here and nowhere else: drop the file at the path and
@@ -44,15 +44,6 @@ export const PIECE_SKINS: Record<string, PieceArt> = {
   // The first art, uploaded in issue #97: a round token on a black square.
   classic: { src: "media/pieces/classic.png", clip: "circle" },
 };
-
-/**
- * The art a two-player match gives a seat that has none of its own.
- *
- * A two-seat game is the mode this board is played most, and a bare disc next to
- * a drawn one looks unfinished. A profile art still wins, so a player who owns
- * something keeps it.
- */
-export const TWO_PLAYER_SKIN = "classic";
 
 /** Optional backdrop for the game screen, behind the board and the panels. */
 export const BOARD_BACKGROUND = "media/background.png";

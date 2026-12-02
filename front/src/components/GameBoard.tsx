@@ -40,7 +40,7 @@ import {
 } from "../utils/pieceMotion";
 import { canMovePiece } from "../utils/movement";
 import { prefersReducedMotion } from "../utils/motion";
-import { BOARD_BACKGROUND, TWO_PLAYER_SKIN, assetUrl } from "../assets";
+import { BOARD_BACKGROUND, assetUrl } from "../assets";
 import { PieceToken } from "./PieceToken";
 import type { ChatMessage } from "../hooks/useMenschSocket";
 
@@ -336,13 +336,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const localPlayerIdx = players.findIndex((p) => p?.id === localPlayerId);
   const isMyTurn = current_turn === localPlayerIdx;
   const localDice = gameState?.dice ?? null;
-  /**
-   * Art handed out by the mode. A two-player match dresses a seat that carries no
-   * art of its own, so the board never pairs a drawn token with a bare disc; a
-   * profile art still wins over it.
-   */
-  const seatFallbackSkin =
-    gameState?.player_count === 2 ? TWO_PLAYER_SKIN : undefined;
   // Read once per render for the drawing decisions; the effects below read it
   // again through `prefersReducedMotion()` so a change applies to the next move.
   const reducedMotion = prefersReducedMotion();
@@ -453,7 +446,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         vIdx,
         playerId: player.id,
         pieceIdx: i,
-        skin: player.skin ?? seatFallbackSkin,
+        skin: player.skin,
         pos: realPos,
         visualPos: ghost ? -1 : visualPos,
         coord,
@@ -928,9 +921,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   >
                     <PieceToken
                       skinId={
-                        ownerIdx >= 0
-                          ? players[ownerIdx]?.skin ?? seatFallbackSkin
-                          : undefined
+                        ownerIdx >= 0 ? players[ownerIdx]?.skin : undefined
                       }
                       color={color}
                       className={`w-full h-full ${
