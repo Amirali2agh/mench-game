@@ -5,7 +5,7 @@ Everything here is an image and everything here is optional. Files live at
 
 | File | Used for | Suggested size |
 |------|----------|----------------|
-| `background.png` | the game screen, behind the board, the panels and the chat | 1024×1536, as generated |
+| `background.png` | the game screen, behind the board, the panels and the chat | 941×1672, as delivered (issue #98) |
 | `pieces/classic.png` | the two-player fallback, and any player who owns `classic` | 1254×1254, as delivered (issue #97) |
 | `pieces/<art-id>.png` | the pieces of the player who **owns** that art | 1024×1024, as generated |
 

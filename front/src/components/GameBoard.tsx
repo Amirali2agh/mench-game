@@ -188,15 +188,16 @@ function goalTriangleStyle(side: Side, color: string): React.CSSProperties {
 /**
  * The game screen's backdrop.
  *
- * The image is optional and lives at `public/media/background.webp` (see
- * `src/assets`): the board simply asks for it. The scrim only washes it enough
- * to keep the light panels readable, and it is the one number to tune.
+ * The image lives at `public/media/background.png` (see `src/assets`): the board
+ * simply asks for it. The scrim only washes it enough to keep the light panels
+ * readable, and it is the one number to tune — a light artwork needs less of it
+ * than a dark one.
  *
  * While the file is missing, the scrim paints the page colour over the page
  * colour, so the screen looks exactly as it did before.
  */
 function pageBackgroundStyle(): React.CSSProperties {
-  const scrim = "rgba(249,246,240,0.45)";
+  const scrim = "rgba(249,246,240,0.30)";
   return {
     backgroundImage: `linear-gradient(${scrim}, ${scrim}), url("${assetUrl(BOARD_BACKGROUND)}")`,
     backgroundSize: "cover",

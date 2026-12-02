@@ -14,7 +14,7 @@ documented in `front/public/media/README.md`.
 | Asset | Generate at | Deliver at | Format | Transparency |
 |---|---|---|---|---|
 | Piece token | 1024×1024 | **the file exactly as generated** | PNG-24 with alpha | **yes, required** |
-| Backdrop | 1024×1536 portrait | **the file exactly as generated** | PNG (or JPEG if the tool only does that) | no |
+| Backdrop | 941×1672 portrait | **the file exactly as generated** | PNG (or JPEG if the tool only does that) | no |
 
 Nothing in this pipeline is post-processed: no crop, no resize, no background
 removal, no re-encode. The brief asks the model for a picture that is already in
@@ -40,7 +40,7 @@ Why these numbers:
 
 ## 2. What the screen looks like around the art
 
-- Page colour: cream `#F9F6F0`. The backdrop is washed with a **45 % cream
+- Page colour: cream `#F9F6F0`. The backdrop is washed with a **30 % cream
   scrim** (`pageBackgroundStyle`), so anything you generate comes out lighter and
   softer than the file.
 - The board itself is an opaque card (`#FAF4E6`) with coloured yards: red
@@ -116,7 +116,7 @@ photo, city, indoor room, depth of field, clutter in the centre
 
 Two extra constraints that matter more than they look:
 
-1. **Low contrast is the point.** The page is washed 45 % toward cream and must
+1. **Low contrast is the point.** The page is washed 30 % toward cream and must
    stay readable behind white cards; a dramatic, dark image becomes mud.
 2. **The centre must be quiet.** A busy middle competes with 16 pieces and a
    coloured board, and the board hides it anyway.
@@ -131,7 +131,7 @@ Two extra constraints that matter more than they look:
 - [ ] Piece: readable when scaled down to 32 × 32 px (shrink it and look).
 - [ ] Piece: no baked shadow, no text, no watermark.
 - [ ] Backdrop: no text, no board, no pieces; the middle is calm.
-- [ ] Backdrop: still readable when 45 % cream is painted over it.
+- [ ] Backdrop: still readable when 30 % cream is painted over it.
 - [ ] The file was not resized, cropped or re-encoded: it is the model's output.
 - [ ] Files are named for their id and recorded in a licence note if they are not
       original work (see `front/public/media/README.md`).
