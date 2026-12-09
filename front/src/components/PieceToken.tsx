@@ -21,6 +21,10 @@ const FactoryDisc: React.FC<{ color: string; className?: string }> = ({
 }) => (
   <div
     className={`rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.25)] flex items-center justify-center relative ${className}`}
+    // Seat-color outline so the disc reads on busy board art, not just on the
+    // flat code board. `boxShadow` (not a Tailwind ring) because the color is
+    // dynamic per seat.
+    style={{ boxShadow: `0 0 0 2px ${color}, 0 3px 8px rgba(0,0,0,0.25)` }}
   >
     <div
       className="w-[70%] h-[70%] rounded-full relative overflow-hidden"
