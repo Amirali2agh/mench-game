@@ -11,6 +11,7 @@ import test from "node:test";
 
 import {
   BOARD_BACKGROUND,
+  BOARD_SKIN,
   PIECE_SKINS,
   assetUrl,
   pieceArt,
@@ -21,7 +22,22 @@ function publicPath(path: string): string {
   return new URL(`../../public/${path}`, import.meta.url).pathname;
 }
 
-const SLOTS = [BOARD_BACKGROUND, ...Object.values(PIECE_SKINS).map((art) => art.src)];
+const SLOTS = [
+  BOARD_BACKGROUND,
+  ...(BOARD_SKIN === null ? [] : [BOARD_SKIN]),
+  ...Object.values(PIECE_SKINS).map((art) => art.src),
+];
+
+test("board skin is null or a plain relative image path", () => {
+  assert.ok(
+    BOARD_SKIN === null ||
+      (typeof BOARD_SKIN === "string" &&
+        /^[a-z0-9][a-z0-9_./-]*\.(webp|png|svg|avif)$/.test(BOARD_SKIN) &&
+        !BOARD_SKIN.startsWith("/") &&
+        !BOARD_SKIN.includes("..")),
+    "BOARD_SKIN must be null (code-drawn board) or a path under public/",
+  );
+});
 
 test("art ids are wire-safe: lowercase, no path, no scheme", () => {
   const ids = Object.keys(PIECE_SKINS);

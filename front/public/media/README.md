@@ -8,6 +8,21 @@ Everything here is an image and everything here is optional. Files live at
 | `background.png` | the game screen, behind the board, the panels and the chat | 941×1672, as delivered (issue #98) |
 | `pieces/classic.png` | any player whose profile carries the `classic` art | 1254×1254, as delivered (issue #97) |
 | `pieces/<art-id>.png` | the pieces of the player who **owns** that art | 1024×1024, as generated |
+| `board-traditional.png` | the board face (see below); `BOARD_SKIN = null` keeps the code-drawn board | 1024×1024, edge-to-edge 11×11 |
+
+## Board skin
+
+`BOARD_SKIN` in `front/src/assets/index.ts` draws one image as the face of the
+11×11 grid instead of the code-drawn cells. It must tile the board edge-to-edge
+on the exact engine geometry (rows 0-10 top to bottom, cols 0-10 left to right;
+track 40 cells, 16 home cells, 1 goal, four 4×4 yards) and it is painted onto
+the inner grid box, never the padded outer panel, so art cells and logical
+cells coincide. Track pieces are 0.8 cells wide and yard pieces ~1.5: every
+track cell needs a drawn ring the piece fits inside, and every yard needs its
+slot circles at the slot centres the engine uses (corners keep their canonical
+colours: top-left blue, top-right green, bottom-left red, bottom-right yellow).
+Set `BOARD_SKIN` to `null` to restore the code-drawn board; either way the
+piece positions and animations are untouched — only the face changes.
 
 ## Piece arts are owned by a player
 
