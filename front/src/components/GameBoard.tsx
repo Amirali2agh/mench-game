@@ -40,7 +40,7 @@ import {
 } from "../utils/pieceMotion";
 import { canMovePiece } from "../utils/movement";
 import { prefersReducedMotion } from "../utils/motion";
-import { BOARD_BACKGROUND, assetUrl } from "../assets";
+import { BOARD_BACKGROUND, BOARD_SKIN, assetUrl } from "../assets";
 import { PieceToken } from "./PieceToken";
 import type { ChatMessage } from "../hooks/useMenschSocket";
 
@@ -53,6 +53,8 @@ interface GameBoardProps {
   chatMessages: ChatMessage[];
   onSendChat: (text: string) => void;
   onPassTurn: () => void;
+  /** Board face path resolved from the host app's `board` id; default skin when omitted. */
+  boardSkin?: string | null;
 }
 
 const COLOR_BY_SEAT: Record<number, string> = {
@@ -221,7 +223,12 @@ const PlayerAvatar: React.FC<{ name: string; avatar?: string }> = ({
   );
 };
 
-const BoardGrid = React.memo(function BoardGrid() {
+const BoardGrid = React.memo(function BoardGrid({
+  hasSkin,
+}: {
+  /** True when art owns the cell visuals, so the grid draws none of its own. */
+  hasSkin: boolean;
+}) {
   // The 89 board cells never change: memoising them keeps rolls, hops and the
   // turn timer from reconciling the grid on every state update.
   return (
@@ -245,11 +252,19 @@ const BoardGrid = React.memo(function BoardGrid() {
                         key={`goal-${side}`}
                         style={goalTriangleStyle(
                           side,
-                          `${getColorForVisualIdx(colorSeat)}66`,
+                          !hasSkin
+                            ? `${getColorForVisualIdx(colorSeat)}66`
+                            : "transparent",
                         )}
                       />
                     ))}
-                    <div className="absolute inset-[25%] rounded-full bg-[#E8D3B0]/50 border border-[#D4C4A0]" />
+                    <div
+                      className={`absolute inset-[25%] rounded-full ${
+                        !hasSkin
+                          ? "bg-[#E8D3B0]/50 border border-[#D4C4A0]"
+                          : "bg-transparent border border-transparent"
+                      }`}
+                    />
                   </div>
                 </div>
               );
@@ -278,17 +293,21 @@ const BoardGrid = React.memo(function BoardGrid() {
                 style={{
                   gridRowStart: rIdx + 1,
                   gridColumnStart: cIdx + 1,
-                  backgroundColor: cellBackground,
+                  // A set board skin owns every cell visual.
+                  backgroundColor:
+                    !hasSkin ? cellBackground : "transparent",
                 }}
                 className={`rounded-full border ${
-                  isPlainCell
-                    ? "border-[#D4C4A0]/60 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    : homeSeat !== undefined
-                      ? "border-transparent"
-                      : "border-white/40 shadow-inner"
+                  hasSkin
+                    ? "border-transparent"
+                    : isPlainCell
+                      ? "border-[#D4C4A0]/60 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                      : homeSeat !== undefined
+                        ? "border-transparent"
+                        : "border-white/40 shadow-inner"
                 } flex items-center justify-center relative transition-colors duration-300 aspect-square p-[0.15vmin]`}
               >
-                {isPlainCell ? (
+                {!hasSkin && isPlainCell ? (
                   <svg
                     className={`w-2/5 h-2/5 text-[#C4B89A]/60 ${arrowRotation}`}
                     fill="currentColor"
@@ -314,6 +333,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   chatMessages,
   onSendChat,
   onPassTurn,
+  boardSkin = BOARD_SKIN,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -869,7 +889,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
     return (
       <div
-        className={`w-full h-full rounded-[clamp(8px,1.5vmin,18px)] ${theme.bg} border-[clamp(1px,0.2vmin,2.5px)] ${
+        className={`w-full h-full rounded-[clamp(8px,1.5vmin,18px)] ${boardSkin === null ? theme.bg : "bg-transparent"} border-[clamp(1px,0.2vmin,2.5px)] ${
           isPlayerActive
             ? "border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.4)]"
             : "border-white/20"
@@ -1071,7 +1091,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             className="relative w-[min(88vw,78vh)] aspect-square max-w-[480px] bg-[#FAF4E6] rounded-[clamp(16px,3vmin,28px)] p-[clamp(8px,1.5vmin,16px)] shadow-[0_16px_36px_rgba(0,0,0,0.08),inset_0_2px_6px_rgba(255,255,255,0.6)] border-[clamp(2px,0.4vmin,4px)] border-[#E8D3B0] flex items-center justify-center"
           >
             <div className="relative w-full h-full">
-              <div className="grid grid-cols-11 grid-rows-11 gap-[0.35vmin] w-full h-full relative">
+            {/* The board skin is painted onto the inner grid box — never the
+                padded outer panel — so art cells and logical cells coincide.
+                With a skin set, the grid draws no cell visuals itself. */}
+            <div
+              className="grid grid-cols-11 grid-rows-11 gap-[0.35vmin] w-full h-full relative"
+              style={
+                boardSkin === null
+                  ? undefined
+                  : {
+                      backgroundImage: `url("${assetUrl(boardSkin)}")`,
+                      backgroundSize: "100% 100%",
+                    }
+              }
+            >
                 {/* Yards */}
                 {YARD_CORNERS.map((corner) => {
                   const ownerSeat = players.findIndex(
@@ -1091,7 +1124,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   );
                 })}
                 {/* Unused corners are dimmed by renderBaseYard itself. */}
-                <BoardGrid />
+                <BoardGrid hasSkin={boardSkin !== null} />
               </div>
 
               {/* ═══ Animated piece overlay ═══ */}

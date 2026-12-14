@@ -14,11 +14,18 @@ import { GameOverModal } from './components/GameOverModal';
 import { OwnConnectionOverlay } from './components/OwnConnectionOverlay';
 import { RoomWaitTimeout } from './components/RoomWaitTimeout';
 import { getQueryParams } from './utils/bridge';
+import { resolveBoardSkin } from './assets';
 
 export function App() {
   // The URL never changes while the page is open, so parse it once.
   const queryParams = useMemo(() => getQueryParams(), []);
   const isDirectMode = !!queryParams.roomId;
+  // Board face picked by the host app (#126); an unknown or absent id keeps
+  // the default skin and never throws.
+  const boardSkin = useMemo(
+    () => resolveBoardSkin(queryParams.board),
+    [queryParams],
+  );
 
   const {
     playerId,
@@ -65,6 +72,7 @@ export function App() {
           chatMessages={chatMessages}
           onSendChat={sendChatMessage}
           onPassTurn={passTurn}
+          boardSkin={boardSkin}
         />
       );
     }
