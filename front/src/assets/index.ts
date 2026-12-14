@@ -46,6 +46,66 @@ export interface PieceArt {
 export const PIECE_SKINS: Record<string, PieceArt> = {
   // The first art, uploaded in issue #97: a round token on a black square.
   classic: { src: "media/pieces/classic.png", clip: "circle" },
+  // Intake gallery (#126 user zip, Dec 2026): sticker-style tokens, all
+  // opaque squares, so every one clips to a disc like `classic` does.
+  "car-blue": { src: "media/pieces/car-blue.png", clip: "circle" },
+  "car-teal": { src: "media/pieces/car-teal.png", clip: "circle" },
+  "disc-blue": { src: "media/pieces/disc-blue.webp", clip: "circle" },
+  "dragon-gold-black": {
+    src: "media/pieces/dragon-gold-black.png",
+    clip: "circle",
+  },
+  "dragon-gold-blue": {
+    src: "media/pieces/dragon-gold-blue.png",
+    clip: "circle",
+  },
+  "dragon-gold-green": {
+    src: "media/pieces/dragon-gold-green.png",
+    clip: "circle",
+  },
+  "dragon-gold-red": {
+    src: "media/pieces/dragon-gold-red.png",
+    clip: "circle",
+  },
+  "dragon-green-gold": {
+    src: "media/pieces/dragon-green-gold.webp",
+    clip: "circle",
+  },
+  "dragon-red-green": {
+    src: "media/pieces/dragon-red-green.png",
+    clip: "circle",
+  },
+  "flag-argentina": { src: "media/pieces/flag-argentina.png", clip: "circle" },
+  "flag-iran": { src: "media/pieces/flag-iran.png", clip: "circle" },
+  "flag-portugal": { src: "media/pieces/flag-portugal.png", clip: "circle" },
+  "flag-russia": { src: "media/pieces/flag-russia.png", clip: "circle" },
+  "flag-usa": { src: "media/pieces/flag-usa.png", clip: "circle" },
+  "jaguar-blue": { src: "media/pieces/jaguar-blue.webp", clip: "circle" },
+  "jaguar-green": { src: "media/pieces/jaguar-green.webp", clip: "circle" },
+  "leopard-gold": { src: "media/pieces/leopard-gold.png", clip: "circle" },
+  "leopard-white": { src: "media/pieces/leopard-white.png", clip: "circle" },
+  "lion-blue": { src: "media/pieces/lion-blue.webp", clip: "circle" },
+  "lion-green": { src: "media/pieces/lion-green.webp", clip: "circle" },
+  "lion-red": { src: "media/pieces/lion-red.webp", clip: "circle" },
+  "lion-yellow": { src: "media/pieces/lion-yellow.webp", clip: "circle" },
+  "mandala-green": { src: "media/pieces/mandala-green.webp", clip: "circle" },
+  "mandala-rangoli": {
+    src: "media/pieces/mandala-rangoli.png",
+    clip: "circle",
+  },
+  "mandala-red": { src: "media/pieces/mandala-red.png", clip: "circle" },
+  "moon-red": { src: "media/pieces/moon-red.webp", clip: "circle" },
+  "persian-green": { src: "media/pieces/persian-green.webp", clip: "circle" },
+  "persian-red": { src: "media/pieces/persian-red.webp", clip: "circle" },
+  "persian-yellow": {
+    src: "media/pieces/persian-yellow.webp",
+    clip: "circle",
+  },
+  "zombie-blue": { src: "media/pieces/zombie-blue.png", clip: "circle" },
+  "zombie-gold": { src: "media/pieces/zombie-gold.png", clip: "circle" },
+  "zombie-green": { src: "media/pieces/zombie-green.png", clip: "circle" },
+  "zombie-lime": { src: "media/pieces/zombie-lime.png", clip: "circle" },
+  "zombie-red": { src: "media/pieces/zombie-red.png", clip: "circle" },
 };
 
 /** Optional backdrop for the game screen, behind the board and the panels. */
