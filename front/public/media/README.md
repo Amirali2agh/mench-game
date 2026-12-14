@@ -9,6 +9,7 @@ Everything here is an image and everything here is optional. Files live at
 | `pieces/classic.png` | any player whose profile carries the `classic` art | 1254×1254, as delivered (issue #97) |
 | `pieces/<art-id>.png` | the pieces of the player who **owns** that art | 1024×1024, as generated |
 | `board-traditional.png` | the board face (see below); `BOARD_SKIN = null` keeps the code-drawn board | 1024×1024, edge-to-edge 11×11 |
+| `boards/<name>.webp` | validated alternative board faces, see [`boards/README.md`](boards/README.md) | 1024×1024, grid-cropped |
 
 ## Board skin
 
