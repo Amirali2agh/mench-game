@@ -52,19 +52,47 @@ export const PIECE_SKINS: Record<string, PieceArt> = {
 export const BOARD_BACKGROUND = "media/background.png";
 
 /**
- * Board skin: one image drawn as the face of the 11x11 grid, or `null` for the
- * code-drawn board.
- *
- * When set, the grid draws no cell visuals itself — the art must tile the
- * board edge-to-edge on the exact 11x11 geometry the engine plays on (rows
- * 0-10 top to bottom, cols 0-10 left to right; see `boardCoordinates.ts`), and
- * it is painted onto the inner grid box, not the padded outer panel, so art
- * cells and logical cells coincide. Track pieces are 0.8 cells wide and yard
- * pieces ~1.5: every track cell needs a drawn ring the piece fits inside, and
- * every yard needs its slot circles at the slot centres the engine uses.
- * `null` restores the legacy code-drawn board with zero layout change.
+ * Board faces the host app may pick by id (`?board=<id>`), each drawn as the
+ * face of the 11x11 grid. Every face must tile the board edge-to-edge on the
+ * exact engine geometry (rows 0-10 top to bottom, cols 0-10 left to right; see
+ * `boardCoordinates.ts`) — see `media/boards/README.md` for the intake checklist.
  */
-export const BOARD_SKIN: string | null = "media/board-traditional.png";
+export const BOARD_SKINS: Record<string, string> = {
+  "circuit-amber": "media/boards/circuit-amber.webp",
+  "circuit-jade": "media/boards/circuit-jade.webp",
+  stadium: "media/boards/stadium.webp",
+  arcana: "media/boards/arcana.webp",
+  garden: "media/boards/garden.webp",
+  cosmos: "media/boards/cosmos.webp",
+  gears: "media/boards/gears.webp",
+};
+
+/**
+ * Board skin: the face drawn on the 11x11 grid, or `null` for the code-drawn
+ * board. `null` is the safety valve that restores the legacy board unchanged.
+ *
+ * When set, the grid draws no cell visuals itself; it is painted onto the inner
+ * grid box, not the padded outer panel, so art cells and logical cells
+ * coincide. Track pieces are 0.8 cells wide and yard pieces ~1.5: every track
+ * cell needs a drawn ring the piece fits inside, and every yard needs its slot
+ * circles at the slot centres the engine uses.
+ */
+export const BOARD_SKIN: string | null = "media/boards/gears.webp";
+
+/**
+ * Resolve a board id from the host app to a face path.
+ *
+ * An empty or unknown id — a newer build's face, a typo, a malformed value —
+ * falls back to the default `BOARD_SKIN`; `null` only when the default itself
+ * is `null` (code-drawn board). The host may only send an id, never a URL.
+ */
+export function resolveBoardSkin(id?: string | null): string | null {
+  if (typeof id !== "string") return BOARD_SKIN;
+  const key = id.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(BOARD_SKINS, key)
+    ? BOARD_SKINS[key]
+    : BOARD_SKIN;
+}
 
 /**
  * Resolve an art id to its declaration, or `null` when nothing matches.
