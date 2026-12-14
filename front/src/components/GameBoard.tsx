@@ -334,6 +334,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const current_turn = gameState?.current_turn ?? 0;
   const lastRoll = gameState?.last_roll ?? null;
   const localPlayerIdx = players.findIndex((p) => p?.id === localPlayerId);
+  // Bare art id of the local player, if they picked a set. When the opponent
+  // picked the SAME set, their pieces fall back to the factory look (#104):
+  // identical art on both sides is unreadable. The rule is symmetric, so both
+  // clients compute the same thing.
+  const localSkinId = (localPlayerIdx >= 0 ? players[localPlayerIdx]?.skin : "")?.trim().toLowerCase() || "";
+  const resolvedSkin = (playerIdx: number): string | undefined => {
+    const raw = players[playerIdx]?.skin;
+    const norm = raw?.trim().toLowerCase() || "";
+    if (playerIdx !== localPlayerIdx && norm && norm === localSkinId) return undefined;
+    return raw;
+  };
   const isMyTurn = current_turn === localPlayerIdx;
   const localDice = gameState?.dice ?? null;
   // Read once per render for the drawing decisions; the effects below read it
@@ -446,7 +457,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         vIdx,
         playerId: player.id,
         pieceIdx: i,
-        skin: player.skin,
+        // Same set on both sides: only the local player's pieces keep the
+        // art; the opponent's fall back to factory (#104).
+        skin: resolvedSkin(playerIdx),
         pos: realPos,
         visualPos: ghost ? -1 : visualPos,
         coord,
@@ -921,7 +934,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   >
                     <PieceToken
                       skinId={
-                        ownerIdx >= 0 ? players[ownerIdx]?.skin : undefined
+                        ownerIdx >= 0 ? resolvedSkin(ownerIdx) : undefined
                       }
                       color={color}
                       className={`w-full h-full ${
