@@ -1,12 +1,14 @@
 /**
  * The board's image assets.
  *
- * Two kinds of file, both plain images:
+ * Three kinds of file, all plain images:
  *
  * - **piece arts**, one image per skin. An art is owned by a player: its id
  *   lives in the profile and travels in `sync_state`, so the opponent draws the
  *   same pieces. A seat with no art keeps the factory disc in its own colour;
- * - **the backdrop**, one image for the game screen.
+ * - **the backdrop**, one image for the game screen;
+ * - **the board skin**, one image drawn as the face of the 11x11 grid, or
+ *   `null` for the code-drawn board (see `BOARD_SKIN`).
  *
  * Everything is declared here and nowhere else: drop the file at the path and
  * the board picks it up. Files are used exactly as delivered — no crop, no
@@ -15,8 +17,9 @@
  * on a square, opaque background becomes a disc without anyone editing the file.
  *
  * Missing art is not an error — a piece without an art, or with one whose file
- * has not been added yet, is drawn as the factory glass disc, and a missing
- * backdrop leaves the flat page colour.
+ * has not been added yet, is drawn as the factory glass disc, a missing
+ * backdrop leaves the flat page colour, and a `null` board skin keeps the
+ * code-drawn board.
  */
 
 export interface PieceArt {
@@ -47,6 +50,49 @@ export const PIECE_SKINS: Record<string, PieceArt> = {
 
 /** Optional backdrop for the game screen, behind the board and the panels. */
 export const BOARD_BACKGROUND = "media/background.png";
+
+/**
+ * Board faces the host app may pick by id (`?board=<id>`), each drawn as the
+ * face of the 11x11 grid. Every face must tile the board edge-to-edge on the
+ * exact engine geometry (rows 0-10 top to bottom, cols 0-10 left to right; see
+ * `boardCoordinates.ts`) — see `media/boards/README.md` for the intake checklist.
+ */
+export const BOARD_SKINS: Record<string, string> = {
+  "circuit-amber": "media/boards/circuit-amber.webp",
+  "circuit-jade": "media/boards/circuit-jade.webp",
+  stadium: "media/boards/stadium.webp",
+  arcana: "media/boards/arcana.webp",
+  garden: "media/boards/garden.webp",
+  cosmos: "media/boards/cosmos.webp",
+  gears: "media/boards/gears.webp",
+};
+
+/**
+ * Board skin: the face drawn on the 11x11 grid, or `null` for the code-drawn
+ * board. `null` is the safety valve that restores the legacy board unchanged.
+ *
+ * When set, the grid draws no cell visuals itself; it is painted onto the inner
+ * grid box, not the padded outer panel, so art cells and logical cells
+ * coincide. Track pieces are 0.8 cells wide and yard pieces ~1.5: every track
+ * cell needs a drawn ring the piece fits inside, and every yard needs its slot
+ * circles at the slot centres the engine uses.
+ */
+export const BOARD_SKIN: string | null = "media/boards/gears.webp";
+
+/**
+ * Resolve a board id from the host app to a face path.
+ *
+ * An empty or unknown id — a newer build's face, a typo, a malformed value —
+ * falls back to the default `BOARD_SKIN`; `null` only when the default itself
+ * is `null` (code-drawn board). The host may only send an id, never a URL.
+ */
+export function resolveBoardSkin(id?: string | null): string | null {
+  if (typeof id !== "string") return BOARD_SKIN;
+  const key = id.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(BOARD_SKINS, key)
+    ? BOARD_SKINS[key]
+    : BOARD_SKIN;
+}
 
 /**
  * Resolve an art id to its declaration, or `null` when nothing matches.
