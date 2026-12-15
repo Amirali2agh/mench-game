@@ -1,5 +1,7 @@
 # Mensch Multiplayer Game
 
+> **Moved to the BaziGap monorepo (2026-12-15):** All game source code and assets for the BaziGap app are now tracked and updated in the [BaziGap monorepo](https://github.com/Ali4mini/BaziGap) under `games/mench` (mench). This standalone repository is legacy and must not receive new features, fixes, or art updates; port any still-useful branches or pull requests to the monorepo.
+
 Real-time multiplayer **Mensch** (Ludo-style) game: a FastAPI + Redis backend
 and a React + TypeScript frontend, integrated with the Porteghal coin platform.
 
